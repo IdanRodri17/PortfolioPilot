@@ -24,60 +24,16 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getPortfolio, upsertPortfolio, validateTicker } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
+import { rowsToPayload, type Row, type TickerStatus } from "@/lib/portfolio";
 import type { RiskProfile } from "@/lib/types";
+import { RiskProfileSelector } from "@/components/RiskProfileSelector";
 
 import { useUserId } from "@/lib/useUserId";
-const RISK_PROFILES: RiskProfile[] = ["conservative", "balanced", "aggressive"];
-
-interface Row {
-  id: string;
-  symbol: string;
-  quantity: string; // kept as string so partial input (empty, "1.") is valid mid-edit
-  buyPrice: string; // optional cost basis (native currency); "" = not tracked (V20)
-}
 
 type LoadState = "loading" | "ready" | "error";
 type SaveState =
   | { status: "idle" | "saving" | "saved" }
   | { status: "error"; message: string };
-
-// Per-symbol ticker validation status, keyed by normalized symbol.
-type TickerStatus =
-  | { state: "checking" }
-  | { state: "valid"; name: string; price: number; currency: string }
-  | { state: "invalid" }
-  | { state: "error" }; // couldn't verify (network) — non-blocking
-
-function rowsToPayload(rows: Row[]): {
-  assets?: Record<string, number>;
-  cost_basis?: Record<string, number>;
-  error?: string;
-} {
-  const assets: Record<string, number> = {};
-  const cost_basis: Record<string, number> = {};
-  for (const r of rows) {
-    const symbol = r.symbol.trim().toUpperCase();
-    if (!symbol) return { error: "Every asset needs a symbol." };
-    if (symbol in assets) return { error: `Duplicate symbol: ${symbol}.` };
-    // Tolerate a comma decimal separator (common on Israeli/EU keyboards).
-    const qty = Number(r.quantity.trim().replace(",", "."));
-    if (!Number.isFinite(qty) || qty <= 0) {
-      return { error: `Quantity for ${symbol} must be greater than 0.` };
-    }
-    assets[symbol] = qty;
-    // Buy price is optional; when present it must be a positive number (V20).
-    const bpRaw = r.buyPrice.trim().replace(",", ".");
-    if (bpRaw) {
-      const bp = Number(bpRaw);
-      if (!Number.isFinite(bp) || bp <= 0) {
-        return { error: `Buy price for ${symbol} must be greater than 0.` };
-      }
-      cost_basis[symbol] = bp;
-    }
-  }
-  if (Object.keys(assets).length === 0) return { error: "Add at least one asset." };
-  return { assets, cost_basis };
-}
 
 function TickerStatusLine({ status }: { status?: TickerStatus }) {
   if (!status) return null;
@@ -287,24 +243,13 @@ export default function PortfolioEditorPage() {
               <h2 className="mb-3 font-serif text-lg font-medium text-ink">
                 Risk profile
               </h2>
-              <div className="inline-flex flex-wrap rounded-[4px] border border-line p-1">
-                {RISK_PROFILES.map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => {
-                      setRiskProfile(p);
-                      touched();
-                    }}
-                    className={`min-h-[40px] rounded-[2px] px-3 py-1.5 text-sm capitalize transition-colors ${
-                      riskProfile === p
-                        ? "bg-forest text-paper"
-                        : "text-muted hover:text-ink"
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
+              <RiskProfileSelector
+                value={riskProfile}
+                onChange={(p) => {
+                  setRiskProfile(p);
+                  touched();
+                }}
+              />
             </section>
 
             {/* Assets */}

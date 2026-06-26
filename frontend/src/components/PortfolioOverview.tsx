@@ -18,8 +18,10 @@
  *   in V5 once the composition is surfaced.
  */
 
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import Link from "next/link";
 import { getPortfolio } from "@/lib/api";
+import { GatePortfolioContext } from "@/components/OnboardingGate";
 import type { PortfolioResponse, RiskProfile } from "@/lib/types";
 
 const RISK_STYLES: Record<RiskProfile, string> = {
@@ -34,9 +36,18 @@ type State =
   | { status: "error" };
 
 export function PortfolioOverview({ userId }: { userId: string }) {
-  const [state, setState] = useState<State>({ status: "loading" });
+  // The dashboard's OnboardingGate already fetched this user's portfolio; seed
+  // from it to avoid a second identical GET. Absent (e.g. /demo, or the gate's
+  // throw path) → fetch as usual.
+  const gated = useContext(GatePortfolioContext);
+  const [state, setState] = useState<State>(() =>
+    gated && gated.user_id === userId
+      ? { status: "ok", data: gated }
+      : { status: "loading" },
+  );
 
   useEffect(() => {
+    if (gated && gated.user_id === userId) return; // seeded from the gate
     // `active` guards against a state update after unmount (and against
     // React 18 Strict Mode's double-invoke in dev firing two fetches).
     let active = true;
@@ -46,7 +57,7 @@ export function PortfolioOverview({ userId }: { userId: string }) {
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, gated]);
 
   return (
     <section className="rounded-[4px] border border-line bg-card p-5">
@@ -61,9 +72,15 @@ export function PortfolioOverview({ userId }: { userId: string }) {
       )}
 
       {state.status === "error" && (
-        <p className="py-6 text-center text-sm text-terracotta">
-          Could not load portfolio.
-        </p>
+        <div className="py-6 text-center">
+          <p className="text-sm text-terracotta">Could not load portfolio.</p>
+          <Link
+            href="/onboarding"
+            className="mt-2 inline-block text-sm text-forest transition-colors hover:text-forest-deep"
+          >
+            Set up your portfolio →
+          </Link>
+        </div>
       )}
 
       {state.status === "ok" && (

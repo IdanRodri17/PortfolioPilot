@@ -12,6 +12,7 @@
  * user switcher.
  */
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useReportStream } from "@/lib/useReportStream";
 import { LiveStatusFeed } from "@/components/LiveStatusFeed";
@@ -20,6 +21,8 @@ import { PortfolioOverview } from "@/components/PortfolioOverview";
 import { TrendingStocks } from "@/components/TrendingStocks";
 import { WatchlistCard } from "@/components/WatchlistCard";
 import { MemoryReviewModal } from "@/components/MemoryReviewModal";
+import { OnboardingGate } from "@/components/OnboardingGate";
+import { TutorialCard } from "@/components/TutorialCard";
 import { signOut, useSession } from "next-auth/react";
 
 import { useUserId } from "@/lib/useUserId";
@@ -45,7 +48,30 @@ export default function DashboardPage() {
   const busy =
     phase === "streaming" || phase === "awaiting_review" || phase === "saving";
 
+  // First-report handoff from onboarding (V27): if the wizard set the autostart
+  // flag, consume it once and kick off generation. Delete the key BEFORE calling
+  // (and ref-guard) so a React Strict Mode double-mount can't double-generate.
+  const autostarted = useRef(false);
+  useEffect(() => {
+    if (autostarted.current || !userId) return;
+    let flag = false;
+    try {
+      flag = sessionStorage.getItem("pp_onboard_autostart") === "1";
+    } catch {
+      /* sessionStorage unavailable */
+    }
+    if (!flag) return;
+    autostarted.current = true;
+    try {
+      sessionStorage.removeItem("pp_onboard_autostart");
+    } catch {
+      /* ignore */
+    }
+    if (phase === "idle") start(userId);
+  }, [userId, phase, start]);
+
   return (
+    <OnboardingGate userId={userId}>
     <main className="min-h-screen bg-backdrop text-ink">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
         <header className="no-print mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -88,6 +114,9 @@ export default function DashboardPage() {
         </header>
 
         <div className="space-y-6">
+          {/* First-run greeting, dismissible (V27) */}
+          <TutorialCard />
+
           {/* Top band: holdings + the live pipeline sit side-by-side so neither
               column is left empty; the report then spans the full width below. */}
           <div className="grid items-stretch gap-6 lg:grid-cols-[18rem_1fr]">
@@ -149,5 +178,6 @@ export default function DashboardPage() {
         />
       )}
     </main>
+    </OnboardingGate>
   );
 }
