@@ -67,3 +67,24 @@ def latest_snapshot(db, user_id: str) -> dict | None:
         "prices": dict(row.prices or {}),
         "total_usd": row.total_usd,
     }
+
+
+def snapshot_before(db, user_id: str, before, not_older_than=None) -> dict | None:
+    """The newest snapshot taken before `before` (and, if given, not before
+    `not_older_than`), as a plain dict. V31: the pulse diffs against
+    "yesterday" even if something was sent earlier today, and the weekly brief
+    against a snapshot from about a week ago."""
+    q = db.query(PortfolioSnapshot).filter(
+        PortfolioSnapshot.user_id == user_id, PortfolioSnapshot.taken_at < before
+    )
+    if not_older_than is not None:
+        q = q.filter(PortfolioSnapshot.taken_at >= not_older_than)
+    row = q.order_by(PortfolioSnapshot.taken_at.desc(), PortfolioSnapshot.id.desc()).first()
+    if row is None:
+        return None
+    return {
+        "taken_at": row.taken_at,
+        "holdings": dict(row.holdings or {}),
+        "prices": dict(row.prices or {}),
+        "total_usd": row.total_usd,
+    }

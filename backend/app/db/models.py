@@ -10,6 +10,7 @@ V29: User.telegram_link_code / telegram_link_expires_at (one-time Telegram
      link code) + User.language ("en" | "he").
 V30: Report.shared (a report is readable without login only once its owner
      shares it).
+V31: DeliveryPreference.brief_weekday (daily pulse + weekly brief mode).
 
 The langgraph.store.postgres tables for semantic memory (V5) are not
 declared here — they are auto-managed by store.setup() and live
@@ -291,6 +292,10 @@ class DeliveryPreference(Base):
     # sends a lightweight what-changed-since-last-report digest (deterministic,
     # no graph run). Default "full" keeps existing users on the old behavior.
     digest_mode = Column(String, nullable=False, default="full", server_default="full")
+    # V31: digest_mode "pulse_brief" sends a short daily pulse Tue-Sat and a
+    # weekly brief on this weekday (0=Mon..6=Sun; default Sunday). `cadence`
+    # is ignored in that mode.
+    brief_weekday = Column(Integer, nullable=False, default=6, server_default="6")
 
     # Drives the due-check + dedupe (stamped after a successful send).
     last_sent_at = Column(DateTime(timezone=True), nullable=True)

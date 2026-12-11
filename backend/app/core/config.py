@@ -37,6 +37,7 @@ class Settings(BaseSettings):
         V3: + TAVILY_API_KEY, + OPENAI_MODEL_SYNTHESIZER upgraded to gpt-4o.
         V7: + TELEGRAM_BOT_TOKEN, RESEND_API_KEY, FROM_EMAIL, PUBLIC_APP_BASE_URL, DUE_CHECK_INTERVAL_MINUTES (delivery + scheduler).
         V27: + LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY / LANGFUSE_BASE_URL (optional tracing).
+        V31: + OPENAI_MODEL_DIGEST (daily pulse / weekly brief writer).
     """
 
     model_config = SettingsConfigDict(
@@ -53,6 +54,9 @@ class Settings(BaseSettings):
 
     # ─── Optional with defaults ───
     openai_model_synthesizer: str = "gpt-4o-mini"
+    # V31: the small model that phrases the daily pulse / weekly brief. It only
+    # writes words; every number is computed in Python.
+    openai_model_digest: str = "gpt-4o-mini"
     telegram_bot_token: str | None = None
     # V29: the bot's @username (without the @). Optional; when set, the link-code
     # endpoint also returns a t.me deep link that pre-fills "/start CODE".

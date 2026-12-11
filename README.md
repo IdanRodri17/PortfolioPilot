@@ -315,6 +315,33 @@ LANGFUSE_BASE_URL=https://cloud.langfuse.com   # or your self-hosted URL
 
 Runs are tagged `manual`, `scheduled` or `resume`, carry the `user_id`, and use the report id as the session id, so a report and its memory-review resume sit together. LangSmith needs no code: set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY`.
 
+### 7. Daily pulse and weekly brief
+
+A lighter schedule than a full report every day: a short **pulse** after each US trading day and a fuller **brief** once a week. Both run `digest_graph` (`backend/app/graph/digest/`), which computes every number in Python and uses one small LLM call only for the headline and the one-line "why" per mover. On a quiet day (the portfolio moved under 0.5%, no holding moved 2% and no earnings or dividend date is close) the scheduled pulse sends nothing and makes no LLM call.
+
+| | Pulse | Weekly brief |
+|---|---|---|
+| When | Tue–Sat at your send time (Monday is skipped: nothing traded Sunday) | On the weekday you pick (Sunday by default), instead of that day's pulse |
+| Change | Since the last snapshot, split into market move vs money you added or removed | The week, vs the snapshot from about 7 days ago (estimated from prices if there is none) |
+| Content | Value in $ and ₪, S&P 500 / TA-125, up to 3 movers (±2%) with a "why" from the news, earnings or ex-dividend dates in the next 2 days | Best and worst holding, up to 3 explained moves, sectors, concentration over your limit, watchlist moves, next week's events, a short summary |
+| Language | Your report language (`he` by default) | Same |
+
+Turn it on in **Settings → What to send → Daily pulse + weekly brief** (the in-process scheduler picks it up; the frequency setting is ignored in this mode). The same panel has preview buttons.
+
+To build one right now from the backend container:
+
+```bash
+# print it, send nothing
+docker compose exec backend python -m app.delivery.digest_cli --user-id <your-user-id> --kind pulse
+docker compose exec backend python -m app.delivery.digest_cli --user-id <your-user-id> --kind brief --facts   # also print the computed numbers
+# send it to your Telegram / email (and record a snapshot)
+docker compose exec backend python -m app.delivery.digest_cli --user-id <your-user-id> --kind pulse --send
+```
+
+Or over HTTP (owner only): `GET /api/digests/{pulse|brief}/preview/{user_id}` and `POST /api/digests/{pulse|brief}/send/{user_id}`.
+
+The writer model defaults to `gpt-4o-mini`; override it with `OPENAI_MODEL_DIGEST` in `backend/.env`. Each run is traced like a report (`digest_pulse` / `digest_brief`) when Langfuse keys are set. If the model mentions a number that isn't in the computed facts, it gets one retry; after that the sentence is dropped and the message goes out with the numbers alone.
+
 ---
 
 ## API reference
@@ -338,6 +365,8 @@ Runs are tagged `manual`, `scheduled` or `resume`, carry the `user_id`, and use 
 | `POST` | `/api/telegram/connect/{user_id}` | Bind the chat that sent that code (via `getUpdates`) | — | ✅ |
 | `PUT` | `/api/users/{user_id}/language` | Report + delivery language (`en` / `he`) | — | ✅ |
 | `POST` | `/api/deliveries/run-now/{user_id}` | Generate + deliver a briefing immediately | — | ✅ |
+| `GET` | `/api/digests/{kind}/preview/{user_id}` | Build the daily pulse or weekly brief, send nothing (`kind` = `pulse` / `brief`) | — | ✅ |
+| `POST` | `/api/digests/{kind}/send/{user_id}` | Build and send it now to the user's channels | — | ✅ |
 | `POST` | `/api/run-due-deliveries` | Dispatch every delivery currently due (needs `X-Cron-Secret`) | — | ✅ |
 
 `/api/generate-report` is `GET` because the browser's native `EventSource` only supports GET; the portfolio is resolved server-side from `user_id`.
