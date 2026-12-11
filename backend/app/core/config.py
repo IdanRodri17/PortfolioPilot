@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     from_email: str = "PortfolioPilot <onboarding@resend.dev>"
     public_app_base_url: str = "http://localhost:3000"
     due_check_interval_minutes: int = 10
+    # V30: shared secret for an EXTERNAL cron hitting POST /api/run-due-deliveries
+    # (sent as the X-Cron-Secret header). Unset = the HTTP trigger is off; the
+    # in-process scheduler calls dispatch_due() directly and never needs it.
+    cron_secret: str | None = None
     # V9: shared secret for verifying the frontend-minted API token (HS256) —
     # the SAME value as the frontend's AUTH_SECRET. Optional so the app still
     # boots without it; the auth dependency 500s if a guarded route is hit while

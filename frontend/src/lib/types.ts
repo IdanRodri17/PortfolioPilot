@@ -279,6 +279,7 @@ export interface ReportDetail {
   user_id: string;
   generated_at: string;
   confidence_flag: string | null;
+  shared?: boolean; // V30: public /r/{id} link is on
   report: FinalReport;
 }
 

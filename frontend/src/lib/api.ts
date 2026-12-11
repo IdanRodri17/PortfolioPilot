@@ -136,8 +136,12 @@ export async function getReportsHistory(userId: string): Promise<ReportSummary[]
 }
 
 // Public capability URL (uuid4) — no auth, reused by V15 public report sharing.
+// V30: reports are private unless shared, so send the token when there is one
+// (history page). The public /r/{id} page works without it for shared reports.
 export async function getReport(reportId: string): Promise<ReportDetail> {
-  const res = await fetch(`${API_BASE}/api/reports/${reportId}`);
+  const res = await fetch(`${API_BASE}/api/reports/${reportId}`, {
+    headers: await authHeaders(),
+  });
   if (!res.ok) throw new Error(`getReport failed: HTTP ${res.status}`);
   return res.json();
 }
@@ -385,5 +389,19 @@ export async function connectTelegram(
     // 409 = no code yet / code expired / the bot hasn't received the code
     throw new Error(detail?.detail ?? `Failed to connect Telegram (${res.status})`);
   }
+  return res.json();
+}
+
+// V30: turn a report's public /r/{id} link on (or off). Owner only.
+export async function shareReport(
+  reportId: string,
+  shared = true,
+): Promise<{ report_id: string; shared: boolean }> {
+  const res = await fetch(`${API_BASE}/api/reports/${reportId}/share`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify({ shared }),
+  });
+  if (!res.ok) throw new Error(`Failed to share the report (${res.status})`);
   return res.json();
 }

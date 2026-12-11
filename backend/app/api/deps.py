@@ -107,3 +107,17 @@ def require_owner_or_demo(
             detail="You can only access your own data.",
         )
     return current_user
+
+
+def optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> str | None:
+    """The caller's user_id when a token is sent, else None (V30).
+
+    For endpoints that are readable by some anonymous callers (a shared report)
+    but give owners more. A token that IS sent must still be valid: a bad token
+    is a 401, not a silent fall-back to anonymous.
+    """
+    if credentials is None:
+        return None
+    return verify_token(credentials.credentials)

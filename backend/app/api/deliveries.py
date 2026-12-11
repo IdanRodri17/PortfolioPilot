@@ -13,13 +13,17 @@ generate/resume, unlike the sync DB-only CRUD handlers).
 
 Versioning:
     V7: this file (V7c).
+    V30: /api/run-due-deliveries needs the X-Cron-Secret header (CRON_SECRET);
+         with no secret configured the HTTP trigger is off (503).
 """
 
 import logging
+import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from app.api.deps import require_owner
+from app.core.config import get_settings
 from app.delivery.dispatcher import deliver_for_user, DeliveryError, dispatch_due
 
 logger = logging.getLogger(__name__)
@@ -50,13 +54,32 @@ async def run_now(user_id: str, _owner: str = Depends(require_owner)) -> dict:
     "/api/run-due-deliveries",
     summary="Deliver to every user whose schedule is due now",
 )
-async def run_due_deliveries() -> dict:
-    """The scheduled trigger — hit by the in-process APScheduler tick (V7c-2b)
-    or an external cron every ~10 min. Idempotent within a period via
-    last_sent_at, so over-frequent calls are harmless.
+def require_cron_secret(x_cron_secret: str | None = Header(default=None)) -> None:
+    """Guard for the external-cron trigger (V30).
 
-    Intentionally left unauthenticated (V9): it is not user-scoped and the
-    in-process scheduler calls dispatch_due() directly, not over HTTP. In a real
-    deployment this manual trigger would be protected at the network/proxy layer.
+    Before V30 anyone who found the URL could make the server generate (and pay
+    for) a report for every due user. Now the caller must send CRON_SECRET in
+    X-Cron-Secret. Unset secret = trigger disabled (503), so a fresh deployment
+    is closed by default.
+    """
+    expected = get_settings().cron_secret
+    if not expected:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The HTTP delivery trigger is disabled (CRON_SECRET is not set).",
+        )
+    if not x_cron_secret or not secrets.compare_digest(x_cron_secret, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing or wrong X-Cron-Secret.",
+        )
+
+
+async def run_due_deliveries(_cron: None = Depends(require_cron_secret)) -> dict:
+    """The scheduled trigger for an external cron every ~10 min. Idempotent
+    within a period via last_sent_at, so over-frequent calls are harmless.
+
+    The in-process APScheduler tick calls dispatch_due() directly, not over
+    HTTP, so it needs no secret (V30).
     """
     return await dispatch_due()
