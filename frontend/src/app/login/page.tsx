@@ -19,11 +19,21 @@
  *   V8a: this file.
  */
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 
+// useSearchParams() opts the page out of static prerendering unless it sits
+// under a <Suspense> boundary; without one, `next build` fails on /login.
 export default function LoginPage() {
+  return (
+    <Suspense fallback={<main className="min-h-screen bg-backdrop" />}>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/";
