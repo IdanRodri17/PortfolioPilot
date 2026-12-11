@@ -30,6 +30,7 @@ from app.db.light_migrations import run_light_migrations
 # lands) on Base.metadata so create_all() actually creates them. Without
 # this line, Base.metadata is empty at startup and the tables never get made.
 import app.db.models
+import app.db.finance_models  # V32: household finance tables
 import logging  # noqa: F401
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,8 @@ from app.api.delivery import router as delivery_router
 from app.api.telegram import router as telegram_router
 from app.api.deliveries import router as deliveries_router
 from app.api.auth import router as auth_router
+from app.api.finance import router as finance_router
+from app.finance.reminders import evaluate_finance_reminders_due
 
 # Browser origins permitted to call the API. The Next.js dev server runs on
 # :3000 — a different origin from the backend's :8000 — so its EventSource
@@ -99,6 +102,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         "interval",
         minutes=interval,
         id="threshold_alerts",
+        max_instances=1,
+        coalesce=True,
+        next_run_time=datetime.now(timezone.utc),
+    )
+    # V32: household finance reminders (tax refund/106/coordination, study-fund
+    # liquidity, policy end). Deduped per reminder key; sends 09:00-21:00 IL.
+    scheduler.add_job(
+        evaluate_finance_reminders_due,
+        "interval",
+        minutes=interval,
+        id="finance_reminders",
         max_instances=1,
         coalesce=True,
         next_run_time=datetime.now(timezone.utc),
@@ -157,6 +171,7 @@ def create_app() -> FastAPI:
     app.include_router(telegram_router)
     app.include_router(deliveries_router)
     app.include_router(auth_router)
+    app.include_router(finance_router)
 
     return app
 

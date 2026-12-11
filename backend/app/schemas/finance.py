@@ -1,0 +1,81 @@
+"""Pydantic boundary for household finance (V32)."""
+
+from datetime import date
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+SavingsKind = Literal["pension", "hishtalmut", "gemel", "gemel_invest", "managers_insurance", "other"]
+PremiumPeriod = Literal["monthly", "annual", "one_time"]
+RefundStatus = Literal["not_started", "filed", "received", "not_needed"]
+
+
+class MemberIn(BaseModel):
+    display_name: str = Field(min_length=1, max_length=60)
+    relation: Literal["spouse", "other"] = "spouse"
+
+
+class MemberPatch(BaseModel):
+    display_name: str = Field(min_length=1, max_length=60)
+
+
+class JoinRequest(BaseModel):
+    code: str = Field(min_length=4, max_length=20)
+
+
+class AccountIn(BaseModel):
+    kind: SavingsKind
+    provider: str = Field(min_length=1, max_length=120)
+    account_ref: Optional[str] = Field(default=None, max_length=40)
+    plan_name: Optional[str] = None
+    track_name: Optional[str] = None
+    is_active: Optional[bool] = None
+    balance_ils: Optional[float] = None
+    severance_ils: Optional[float] = None
+    balance_date: Optional[date] = None
+    monthly_deposit_ils: Optional[float] = Field(default=None, ge=0)
+    last_deposit_date: Optional[date] = None
+    fee_deposit_pct: Optional[float] = Field(default=None, ge=0, le=10)
+    fee_balance_pct: Optional[float] = Field(default=None, ge=0, le=5)
+    opened_date: Optional[date] = None
+    employer: Optional[str] = None
+    source: Optional[str] = None
+
+
+class PolicyIn(BaseModel):
+    main_branch: Optional[str] = None
+    sub_branch: Optional[str] = None
+    product_type: Optional[str] = None
+    provider: str = Field(min_length=1, max_length=120)
+    policy_ref: Optional[str] = Field(default=None, max_length=40)
+    plan_class: Optional[str] = None
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    premium_ils: Optional[float] = Field(default=None, ge=0)
+    premium_period: Optional[PremiumPeriod] = None
+    source: Optional[str] = None
+
+
+class ImportPreviewRequest(BaseModel):
+    member_id: int
+    filename: str = Field(max_length=200)
+    content_b64: str
+    kind_hint: Optional[Literal["savings", "insurance"]] = None
+
+
+class ImportCommitRequest(BaseModel):
+    member_id: int
+    kind: Literal["savings", "insurance"]
+    accounts: list[AccountIn] = []
+    policies: list[PolicyIn] = []
+
+
+class TaxYearIn(BaseModel):
+    employers_count: Optional[int] = Field(default=None, ge=0, le=10)
+    changed_job: Optional[bool] = None
+    months_without_work: Optional[int] = Field(default=None, ge=0, le=12)
+    reserve_combat_days: Optional[int] = Field(default=None, ge=0, le=366)
+    coordination_done: Optional[bool] = None
+    forms_106_received: Optional[bool] = None
+    refund_status: RefundStatus = "not_started"
+    notes: Optional[str] = Field(default=None, max_length=500)
