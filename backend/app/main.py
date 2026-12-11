@@ -42,6 +42,7 @@ from app.api.import_portfolio import router as import_router
 from app.api.reports import router as reports_router
 from app.api.memories import router as memories_router
 from app.graph.builder import set_checkpointer
+from app.observability.tracing import flush_tracing
 from app.api.delivery import router as delivery_router
 from app.api.telegram import router as telegram_router
 from app.api.deliveries import router as deliveries_router
@@ -111,6 +112,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
     scheduler.shutdown(wait=False)
+    flush_tracing()  # V27: send buffered Langfuse spans before exit
     await close_checkpointer()
     close_store()
 

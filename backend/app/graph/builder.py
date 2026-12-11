@@ -22,7 +22,7 @@ Versioning:
 
 from typing import List
 
-from langgraph.constants import Send
+from langgraph.types import Send
 from langgraph.graph import StateGraph, START, END
 from langgraph.store.base import BaseStore
 

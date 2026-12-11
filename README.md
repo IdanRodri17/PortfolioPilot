@@ -297,6 +297,24 @@ curl -N "http://localhost:8000/api/generate-report?user_id=idan_demo"
 
 Or open the dashboard at **http://localhost:3000** and click **Generate report** to watch the agents work in real time.
 
+### 6. Tracing (optional)
+
+Every report run logs its token use and estimated cost:
+
+```
+report 3f1c… usage: 9 LLM calls, 14210 tokens, ~$0.0213
+```
+
+To see the full run (a span per node and per LLM call), add Langfuse keys to `backend/.env`:
+
+```bash
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...
+LANGFUSE_BASE_URL=https://cloud.langfuse.com   # or your self-hosted URL
+```
+
+Runs are tagged `manual`, `scheduled` or `resume`, carry the `user_id`, and use the report id as the session id, so a report and its memory-review resume sit together. LangSmith needs no code: set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY`.
+
 ---
 
 ## API reference
