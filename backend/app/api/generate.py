@@ -74,6 +74,7 @@ from app.db.base import get_db, SessionLocal
 from app.db.models import User, Report
 from app.schemas.report import AdviceReview, GradedCall, ReportDiff, SentimentFlip
 from app.tools.stock_data import price_on
+from app.delivery.snapshots import save_snapshot
 import app.graph.builder as graph_builder
 from app.observability.tracing import build_run_config
 
@@ -322,6 +323,7 @@ async def _report_event_stream(
     final_report = None
     guardrail_passed = None
     run_symbols: dict[str, str] = {}
+    market_data: dict = {}  # V28: captured from data_ingestion for the snapshot
 
     try:
         async for event in graph.astream_events(
@@ -347,6 +349,8 @@ async def _report_event_stream(
             elif kind == "on_chain_end":
                 output = event.get("data", {}).get("output")
                 if isinstance(output, dict):
+                    if name == "data_ingestion" and output.get("market_data"):
+                        market_data = output["market_data"]
                     if output.get("final_report") is not None:
                         final_report = output["final_report"]
                     if "guardrail_passed" in output:
@@ -384,6 +388,12 @@ async def _report_event_stream(
 
     try:
         _persist_report(report_id, initial_state["user_id"], payload, guardrail_passed)
+        save_snapshot(  # V28: baseline for the next what-changed digest
+            initial_state["user_id"],
+            initial_state["portfolio"],
+            market_data,
+            source="report",
+        )
     except Exception:  # noqa: BLE001 — never deny a result over a failed archive
         logger.exception(
             "Failed to persist report %s for %s",

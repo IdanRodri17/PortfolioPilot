@@ -5,6 +5,7 @@ V2: User and Portfolio (this file).
 V5: Report (historical persisted reports).
 V7: User.telegram_chat_id (set by the Telegram connect flow) + DeliveryPreference
     (per-user scheduled-delivery settings).
+V28: PortfolioSnapshot (holdings + USD prices at every delivered report/digest).
 
 The langgraph.store.postgres tables for semantic memory (V5) are not
 declared here — they are auto-managed by store.setup() and live
@@ -170,6 +171,40 @@ class Report(Base):
     )
     raw_result = Column(JSONB, nullable=False)
     confidence_flag = Column(String, nullable=True)  # "high" | "low" | None
+
+
+class PortfolioSnapshot(Base):
+    """What the portfolio held and what each holding was worth, at one moment (V28).
+
+    Written every time a report or a what-changed digest is produced, so the
+    next digest can diff against the LAST thing the user saw instead of the last
+    full report (which a run of changes_only digests never refreshes).
+
+    Keeping holdings AND prices lets the diff split the value change in two:
+        market_move = sum(prev_qty * (price_now - price_prev))  # performance
+        flows       = everything else                          # buys/sells
+    so adding a new stock never shows up as "the portfolio went up".
+
+    holdings: {symbol: quantity}; prices: {symbol: USD price}. Symbols that
+    couldn't be priced at snapshot time are absent from prices.
+    """
+
+    __tablename__ = "portfolio_snapshots"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(
+        String,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    taken_at = Column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+    holdings = Column(JSONB, nullable=False)
+    prices = Column(JSONB, nullable=False)
+    total_usd = Column(Float, nullable=False)
+    source = Column(String, nullable=False)  # "report" | "digest"
 
 
 class DeliveryPreference(Base):

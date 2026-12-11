@@ -199,6 +199,19 @@ def render_alert_email(messages: list[str], base_url: str) -> str:
 # ─── What-changed digest (V23) ────────────────────────────────────────
 
 
+def _flows_line(digest: dict) -> str | None:
+    """V28: one line on money added or taken out, kept apart from performance.
+
+    Under a dollar is rounding noise from price refreshes, so it's not shown.
+    """
+    flows = digest.get("flows_usd")
+    if flows is None or abs(flows) < 1:
+        return None
+    if flows > 0:
+        return f"You added {_usd(flows)} in holdings (not counted as a gain)."
+    return f"You took out {_usd(-flows)} in holdings (not counted as a loss)."
+
+
 def render_change_digest_telegram(digest: dict, base_url: str) -> str:
     """Compact 'what changed since your last report' brief for Telegram (HTML)."""
     lines = ["<b>PortfolioPilot</b> — what changed", ""]
@@ -213,6 +226,9 @@ def render_change_digest_telegram(digest: dict, base_url: str) -> str:
         )
     else:
         lines.append(f"Portfolio value: <b>{_esc(_usd(digest['total_usd']))}</b>")
+    flows_line = _flows_line(digest)
+    if flows_line:
+        lines.append(f"<i>{_esc(flows_line)}</i>")
 
     movers = digest.get("movers") or []
     if movers:
@@ -252,6 +268,12 @@ def render_change_digest_email(digest: dict, base_url: str) -> str:
         )
     else:
         delta_html = ""
+    flows_line = _flows_line(digest)
+    if flows_line:
+        delta_html += (
+            f'<p style="margin:4px 0 0;font-size:13px;color:{_FAINT};">'
+            f"{_esc(flows_line)}</p>"
+        )
 
     mover_rows = "".join(
         f'<tr><td style="padding:6px 0;font-family:{_MONO};font-size:13px;color:{_INK};">{_esc(m["symbol"])}</td>'
