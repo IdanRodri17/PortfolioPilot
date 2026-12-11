@@ -102,7 +102,7 @@ function RecommendationRow({ rec }: { rec: RebalancingRecommendation }) {
             ({formatPercent(rec.target_change_pct)})
           </span>
         </p>
-        <p className="mt-1 text-sm leading-relaxed text-muted">{rec.rationale}</p>
+        <p dir="auto" className="mt-1 text-sm leading-relaxed text-muted">{rec.rationale}</p>
       </div>
     </div>
   );
@@ -422,6 +422,7 @@ export function FinalReportView({
             i === 0 ? (
               <p
                 key={i}
+                dir="auto"
                 className="font-serif text-[17px] leading-relaxed text-ink-soft"
               >
                 {p}
@@ -432,7 +433,7 @@ export function FinalReportView({
                 )}
               </p>
             ) : (
-              <p key={i} className="text-sm leading-relaxed text-muted">
+              <p key={i} dir="auto" className="text-sm leading-relaxed text-muted">
                 {p}
                 {liveNarrative && i === narrativeParagraphs.length - 1 && (
                   <span className="no-print ml-0.5 inline-block animate-pulse text-forest">

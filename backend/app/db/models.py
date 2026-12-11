@@ -6,6 +6,8 @@ V5: Report (historical persisted reports).
 V7: User.telegram_chat_id (set by the Telegram connect flow) + DeliveryPreference
     (per-user scheduled-delivery settings).
 V28: PortfolioSnapshot (holdings + USD prices at every delivered report/digest).
+V29: User.telegram_link_code / telegram_link_expires_at (one-time Telegram
+     link code) + User.language ("en" | "he").
 
 The langgraph.store.postgres tables for semantic memory (V5) are not
 declared here — they are auto-managed by store.setup() and live
@@ -37,6 +39,12 @@ class User(Base):
     email = Column(String, nullable=True)
     telegram_chat_id = Column(String, nullable=True)
     # Telegram chat to deliver to; set by the V7 connect flow. Null until linked.
+    # V29: a short-lived one-time code the user sends the bot as "/start CODE",
+    # so connecting binds THEIR chat, not whoever messaged the bot last.
+    telegram_link_code = Column(String, nullable=True)
+    telegram_link_expires_at = Column(DateTime(timezone=True), nullable=True)
+    # V29: language for the report narrative and Telegram/email deliveries.
+    language = Column(String, nullable=False, default="en", server_default="en")
     hashed_password = Column(String, nullable=True)
     # bcrypt hash for credential login (V8). Null = this user can't log in
     # with a password (e.g. rows created before auth, or seeded portfolios).

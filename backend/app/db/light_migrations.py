@@ -50,6 +50,12 @@ _STATEMENTS = (
     # ── V25: watchlist (tracked tickers) on users ──
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS "
     "watchlist JSONB NOT NULL DEFAULT '[]'::jsonb",
+    # ── V29: one-time Telegram link code + delivery language on users ──
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_link_code VARCHAR",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS "
+    "telegram_link_expires_at TIMESTAMP WITH TIME ZONE",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS "
+    "language VARCHAR NOT NULL DEFAULT 'en'",
 )
 
 

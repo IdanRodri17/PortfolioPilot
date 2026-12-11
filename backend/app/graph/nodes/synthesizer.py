@@ -122,6 +122,7 @@ HUMAN_PROMPT = (
     "report relies heavily on a sentiment_agent that returned a "
     "degraded insight (visible as 'news could not be retrieved' in the "
     "summary)."
+    "{language_instruction}"
 )
 
 _prompt = ChatPromptTemplate.from_messages(
@@ -353,6 +354,27 @@ def _format_guardrail_feedback_block(feedback: str | None) -> str:
     )
 
 
+def _format_language_instruction(language: str | None) -> str:
+    """V29: ask for Hebrew prose when the user picked Hebrew.
+
+    Only the free-text fields change language. Tickers, numbers, enum values
+    (e.g. the recommendation action) and the verbatim sentiment findings stay
+    as they are, so the deterministic parts of the report and the frontend's
+    logic keep working unchanged.
+    """
+    if (language or "en") != "he":
+        return ""
+    return (
+        "\n\nLanguage: write summary_narrative and every recommendation "
+        "rationale in natural, everyday Hebrew, the way an Israeli financial "
+        "adviser would talk to a client. Keep tickers, numbers, percentages "
+        "and enum values (such as the recommendation action) exactly as they "
+        "are, and keep common English finance terms (ETF, S&P 500) in English "
+        "rather than inventing Hebrew translations. Leave market_insights "
+        "verbatim as instructed above."
+    )
+
+
 def synthesizer(state: PortfolioState) -> dict:
     """Assemble the FinalReport from all merged upstream signals.
 
@@ -394,6 +416,9 @@ def synthesizer(state: PortfolioState) -> dict:
             "long_term_memory_block": _format_long_term_memory_block(long_term_memory),
             "guardrail_feedback_block": _format_guardrail_feedback_block(
                 state.get("guardrail_feedback")
+            ),
+            "language_instruction": _format_language_instruction(
+                state.get("language")
             ),
         }
     )

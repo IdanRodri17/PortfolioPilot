@@ -18,15 +18,20 @@ Two layers of validation, by design:
        UI gates the checkboxes on the same facts (returned by GET), so this is
        a defensive backstop, not the primary UX.
 
+PUT /api/users/{user_id}/language        set the report/delivery language (V29)
+
 Versioning:
     V7: this file. The connect-Telegram flow (V7b) is what populates
         User.telegram_chat_id; until a user links Telegram, enabling that
         channel here is rejected with 422.
+    V29: GET also returns the user's language; PUT /api/users/{id}/language.
 """
 
 import logging
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 import asyncio
@@ -80,6 +85,7 @@ def get_delivery_preferences(
         "user_id": user_id,
         "email_set": _email_set(user),
         "telegram_connected": _telegram_connected(user),
+        "language": user.language or "en",
         "preference": (
             DeliveryPreferenceResponse.model_validate(pref).model_dump(mode="json")
             if pref is not None
@@ -210,3 +216,34 @@ async def preview_digest(
         holdings=holdings, prev_report=prev, prev_generated_at=prev_at, market=market
     )
     return {"available": True, "digest": digest}
+
+
+# ─── Language (V29) ───────────────────────────────────────────────────
+
+
+class LanguageRequest(BaseModel):
+    """Body for PUT /api/users/{user_id}/language."""
+
+    language: Literal["en", "he"]
+
+
+@router.put(
+    "/api/users/{user_id}/language",
+    summary="Set the language for reports and deliveries",
+)
+def set_language(
+    user_id: str,
+    payload: LanguageRequest,
+    db: Session = Depends(get_db),
+    _owner: str = Depends(require_owner),
+) -> dict:
+    """Store the user's language. The next report (manual or scheduled) uses it."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No user found for user_id '{user_id}'.",
+        )
+    user.language = payload.language
+    db.commit()
+    return {"user_id": user_id, "language": user.language}

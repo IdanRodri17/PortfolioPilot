@@ -333,7 +333,9 @@ Runs are tagged `manual`, `scheduled` or `resume`, carry the `user_id`, and use 
 | `POST` | `/api/auth/verify` | Verify an Auth.js session token (V8) | — | ✅ |
 | `GET` | `/api/delivery-preferences/{user_id}` | Read a user's delivery schedule + channels | — | ✅ |
 | `PUT` | `/api/delivery-preferences/{user_id}` | Set a user's delivery schedule + channels | — | ✅ |
-| `POST` | `/api/telegram/connect/{user_id}` | Bind a Telegram chat via `getUpdates` | — | ✅ |
+| `POST` | `/api/telegram/link-code/{user_id}` | One-time code to send the bot as `/start CODE` (10 min) | — | ✅ |
+| `POST` | `/api/telegram/connect/{user_id}` | Bind the chat that sent that code (via `getUpdates`) | — | ✅ |
+| `PUT` | `/api/users/{user_id}/language` | Report + delivery language (`en` / `he`) | — | ✅ |
 | `POST` | `/api/deliveries/run-now/{user_id}` | Generate + deliver a briefing immediately | — | ✅ |
 | `POST` | `/api/run-due-deliveries` | Dispatch every delivery currently due | — | ✅ |
 

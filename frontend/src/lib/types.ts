@@ -348,10 +348,14 @@ export interface DeliveryPreference {
 // What GET /api/delivery-preferences/{user_id} returns: the preference plus
 // the two "is this channel even usable" flags the page needs to gate the
 // checkboxes (you can't enable email with no address on file, etc.).
+// V29: language of the report narrative and Telegram/email deliveries.
+export type ReportLanguage = "en" | "he";
+
 export interface DeliveryPreferencesView {
   user_id: string;
   email_set: boolean;
   telegram_connected: boolean;
+  language?: ReportLanguage; // V29 (absent on older backends = "en")
   preference: DeliveryPreference | null; // null until first saved
 }
 

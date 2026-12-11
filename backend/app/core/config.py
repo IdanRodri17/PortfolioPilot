@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     # ─── Optional with defaults ───
     openai_model_synthesizer: str = "gpt-4o-mini"
     telegram_bot_token: str | None = None
+    # V29: the bot's @username (without the @). Optional; when set, the link-code
+    # endpoint also returns a t.me deep link that pre-fills "/start CODE".
+    telegram_bot_username: str | None = None
     resend_api_key: str | None = None
     from_email: str = "PortfolioPilot <onboarding@resend.dev>"
     public_app_base_url: str = "http://localhost:3000"

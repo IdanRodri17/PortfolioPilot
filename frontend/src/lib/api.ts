@@ -28,6 +28,7 @@ import type {
   WatchlistView,
   ImportRequest,
   ImportPreview,
+  ReportLanguage,
 } from "@/lib/types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -338,16 +339,50 @@ export async function validateTicker(symbol: string): Promise<TickerValidation> 
   return res.json();
 }
 
+// V29: one-time code the user sends to the bot as "/start CODE", so connecting
+// binds their chat and not whoever messaged the bot last. Valid for 10 minutes.
+export interface TelegramLinkCode {
+  code: string;
+  expires_at: string; // ISO UTC
+  bot_link: string | null; // t.me deep link, when the bot username is configured
+}
+
+export async function getTelegramLinkCode(userId: string): Promise<TelegramLinkCode> {
+  const res = await fetch(`${API_BASE}/api/telegram/link-code/${userId}`, {
+    method: "POST",
+    headers: await authHeaders(),
+  });
+  if (!res.ok) {
+    const detail = await res.json().catch(() => null);
+    throw new Error(detail?.detail ?? `Failed to get a Telegram code (${res.status})`);
+  }
+  return res.json();
+}
+
+// V29: PUT /api/users/{user_id}/language — "en" | "he".
+export async function setReportLanguage(
+  userId: string,
+  language: ReportLanguage,
+): Promise<{ user_id: string; language: ReportLanguage }> {
+  const res = await fetch(`${API_BASE}/api/users/${userId}/language`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify({ language }),
+  });
+  if (!res.ok) throw new Error(`Failed to save language (${res.status})`);
+  return res.json();
+}
+
 export async function connectTelegram(
   userId: string,
-): Promise<{ telegram_connected: boolean; chat_id: string }> {
+): Promise<{ user_id: string; telegram_chat_id: string; chat_name: string }> {
   const res = await fetch(`${API_BASE}/api/telegram/connect/${userId}`, {
     method: "POST",
     headers: await authHeaders(),
   });
   if (!res.ok) {
     const detail = await res.json().catch(() => null);
-    // 409 = "message the bot first, then connect"
+    // 409 = no code yet / code expired / the bot hasn't received the code
     throw new Error(detail?.detail ?? `Failed to connect Telegram (${res.status})`);
   }
   return res.json();
