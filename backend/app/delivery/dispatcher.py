@@ -43,6 +43,7 @@ from app.db.base import SessionLocal
 from app.db.models import User, DeliveryPreference, Report
 from app.delivery.alerts import _fetch_market
 from app.delivery.change_digest import compute_change_digest
+from app.delivery.snapshots import latest_snapshot, save_snapshot
 from app.delivery.renderers import (
     render_change_digest_email,
     render_change_digest_telegram,
@@ -103,13 +104,17 @@ async def deliver_for_user(user_id: str) -> dict:
         )
         ctx["prev_report"] = dict(latest.raw_result) if latest else None
         ctx["prev_generated_at"] = latest.generated_at if latest else None
+        # V28: the last snapshot (report OR digest) is the digest's baseline.
+        ctx["prev_snapshot"] = latest_snapshot(db, user_id)
     finally:
         db.close()
 
     # V23: a "changes_only" preference sends a cheap, deterministic what-changed
     # digest (no graph, no LLM). The first-ever delivery has no prior report to
     # diff, so it falls through to a full report to establish the baseline.
-    if ctx["digest_mode"] == "changes_only" and ctx["prev_report"]:
+    if ctx["digest_mode"] == "changes_only" and (
+        ctx["prev_snapshot"] or ctx["prev_report"]
+    ):
         return await _deliver_change_digest(user_id, ctx)
 
     # 2. Run the graph once. It pauses at human_review (if any memories were
@@ -145,6 +150,12 @@ async def deliver_for_user(user_id: str) -> dict:
         final_report.model_dump(mode="json")
         if hasattr(final_report, "model_dump")
         else final_report
+    )
+
+    # V28: snapshot holdings + the prices this report was built on, so the next
+    # digest diffs against it.
+    save_snapshot(
+        user_id, ctx["portfolio"], values.get("market_data") or {}, source="report"
     )
 
     # 3. Archive so the scheduled report shows up in /history too (reuse #37).
@@ -210,7 +221,12 @@ async def _deliver_change_digest(user_id: str, ctx: dict) -> dict:
         prev_report=ctx["prev_report"],
         prev_generated_at=ctx["prev_generated_at"],
         market=market,
+        prev_snapshot=ctx["prev_snapshot"],
     )
+    # V28: this digest becomes the next one's baseline. Before V28 the baseline
+    # stayed on the last full report, so a week of daily digests kept reporting
+    # the whole week's change every day.
+    save_snapshot(user_id, ctx["portfolio"], market, source="digest")
     base_url = get_settings().public_app_base_url
     channels: dict = {}
 
