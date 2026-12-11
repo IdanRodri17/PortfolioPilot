@@ -58,6 +58,15 @@ logger = logging.getLogger(__name__)
 
 _EMAIL_SUBJECT = "Your PortfolioPilot report"
 _DIGEST_SUBJECT = "Your PortfolioPilot update — what changed"
+# V29: subjects for Hebrew-language users.
+_SUBJECTS = {
+    "en": {"report": _EMAIL_SUBJECT, "digest": _DIGEST_SUBJECT},
+    "he": {"report": "דוח התיק שלך מ-PortfolioPilot", "digest": "מה השתנה בתיק שלך"},
+}
+
+
+def _subject(language: str | None, kind: str) -> str:
+    return _SUBJECTS.get(language or "en", _SUBJECTS["en"])[kind]
 
 
 class DeliveryError(Exception):
@@ -89,6 +98,7 @@ async def deliver_for_user(user_id: str) -> dict:
             "portfolio": dict(user.portfolio.assets),
             "cost_basis": dict(user.portfolio.cost_basis or {}),
             "risk_profile": user.risk_profile,
+            "language": user.language or "en",  # V29
             "email": user.email,
             "chat_id": user.telegram_chat_id,
             "deliver_email": bool(pref.deliver_email),
@@ -131,6 +141,7 @@ async def deliver_for_user(user_id: str) -> dict:
         "portfolio": ctx["portfolio"],
         "cost_basis": ctx["cost_basis"],
         "risk_profile": ctx["risk_profile"],
+        "language": ctx["language"],
     }
     graph = graph_builder.graph  # dynamic read: the checkpointer-bound singleton
 
@@ -180,7 +191,7 @@ async def deliver_for_user(user_id: str) -> dict:
             await asyncio.to_thread(
                 send_telegram_message,
                 ctx["chat_id"],
-                render_telegram_brief(payload, base_url),
+                render_telegram_brief(payload, base_url, lang=ctx["language"]),
             )
             channels["telegram"] = "sent"
         except Exception as exc:  # noqa: BLE001 — best-effort
@@ -194,8 +205,8 @@ async def deliver_for_user(user_id: str) -> dict:
             await asyncio.to_thread(
                 send_email,
                 ctx["email"],
-                _EMAIL_SUBJECT,
-                render_email_html(payload, base_url),
+                _subject(ctx["language"], "report"),
+                render_email_html(payload, base_url, lang=ctx["language"]),
             )
             channels["email"] = "sent"
         except Exception as exc:  # noqa: BLE001 — best-effort
@@ -240,7 +251,9 @@ async def _deliver_change_digest(user_id: str, ctx: dict) -> dict:
             await asyncio.to_thread(
                 send_telegram_message,
                 ctx["chat_id"],
-                render_change_digest_telegram(digest, base_url),
+                render_change_digest_telegram(
+                    digest, base_url, lang=ctx["language"]
+                ),
             )
             channels["telegram"] = "sent"
         except Exception as exc:  # noqa: BLE001 — best-effort per channel
@@ -252,8 +265,8 @@ async def _deliver_change_digest(user_id: str, ctx: dict) -> dict:
             await asyncio.to_thread(
                 send_email,
                 ctx["email"],
-                _DIGEST_SUBJECT,
-                render_change_digest_email(digest, base_url),
+                _subject(ctx["language"], "digest"),
+                render_change_digest_email(digest, base_url, lang=ctx["language"]),
             )
             channels["email"] = "sent"
         except Exception as exc:  # noqa: BLE001 — best-effort per channel

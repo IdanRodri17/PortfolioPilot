@@ -34,6 +34,7 @@ Versioning:
     V6: + guardrail_passed, guardrail_feedback, retry_count,
           proposed_memories, approved_memories, new_memories.
     V11: + macro_analysis (sector concentration, single writer).
+    V29: + language.
     TypedDict fields are additive — growing the schema per version never
     breaks earlier code.
 """
@@ -54,6 +55,10 @@ class PortfolioState(TypedDict, total=False):
     risk_profile: RiskProfile
     # "conservative" | "balanced" | "aggressive" — populated by the
     # handler from User.risk_profile (DB). Read by risk_agent (V3 step 4).
+
+    language: str
+    # V29: "en" | "he" — language of the narrative and rationales. Read by the
+    # synthesizer; absent = English (the pre-V29 behaviour).
 
     cost_basis: Dict[str, float]
     # Optional per-symbol buy price (native currency) for gain/loss (V20).

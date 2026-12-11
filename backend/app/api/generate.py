@@ -498,6 +498,7 @@ async def generate_report(
         "portfolio": user.portfolio.assets,
         "cost_basis": user.portfolio.cost_basis or {},
         "risk_profile": user.risk_profile,
+        "language": user.language or "en",  # V29
     }
     # Generated here so it can be reused as the V6 checkpointer thread_id
     # and returned to the client in report_complete.
@@ -594,13 +595,25 @@ async def resume_graph(
     payload: ResumeRequest,
     graph=Depends(get_graph),
     current_user: str = Depends(require_user),
+    db: Session = Depends(get_db),
 ) -> StreamingResponse:
     """Resume the memory-review interrupt for thread_id, streaming the rest.
 
     thread_id is the report_id from stream 1's human_input_required event.
     POST (not GET) because the approvals ride in the request body, so the
     client consumes this with fetch()+ReadableStream rather than EventSource.
+
+    V29: only the report's owner may resume it. The report row is persisted
+    before the human_input_required event, so it exists by the time a client
+    can know the thread_id. 404 (not 403) for someone else's thread, so the
+    endpoint doesn't confirm which report ids exist.
     """
+    report = db.get(Report, thread_id)
+    if report is None or report.user_id != current_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No paused memory review found for thread_id '{thread_id}'.",
+        )
     return StreamingResponse(
         _resume_event_stream(
             graph, thread_id, payload.approved_indices, user_id=current_user

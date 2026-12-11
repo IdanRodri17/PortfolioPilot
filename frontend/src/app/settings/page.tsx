@@ -5,8 +5,12 @@
  *
  * Loads the current preference via GET /api/delivery-preferences/idan_demo,
  * lets the user configure channels + cadence + timing, and persists via PUT.
- * The Telegram connect button calls POST /api/telegram/connect and updates
- * telegram_connected in local state without a full reload.
+ * Telegram (V29): "Get a code" calls POST /api/telegram/link-code, the user
+ * sends "/start CODE" to the bot, then Connect calls POST /api/telegram/connect,
+ * which binds only the chat that sent that code. telegram_connected updates in
+ * local state without a full reload.
+ * Language (V29): the report language select saves at once via
+ * PUT /api/users/{id}/language.
  *
  * Design: the Editorial light theme — warm paper surfaces, forest-green for
  * active/success, terracotta for errors, ochre for warnings; hairline borders,
@@ -19,11 +23,15 @@ import {
   getDeliveryPreferences,
   putDeliveryPreferences,
   connectTelegram,
+  getTelegramLinkCode,
+  setReportLanguage,
   previewAlerts,
   previewDigest,
   authHeaders,
 } from "@/lib/api";
+import type { TelegramLinkCode } from "@/lib/api";
 import type {
+  ReportLanguage,
   DeliveryPreference,
   DeliveryPreferencesView,
   DeliveryPreferenceInput,
@@ -122,6 +130,11 @@ export default function SettingsPage() {
   const [digestPreview, setDigestPreview] = useState<DigestPreview | null>(null);
   const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [connectError, setConnectError] = useState<string | null>(null);
+  const [linkCode, setLinkCode] = useState<TelegramLinkCode | null>(null);
+  const [gettingCode, setGettingCode] = useState(false);
+  const [languageMsg, setLanguageMsg] = useState<{ ok: boolean; text: string } | null>(
+    null,
+  );
   const [runNowMsg, setRunNowMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -200,16 +213,43 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleGetCode() {
+    setGettingCode(true);
+    setConnectError(null);
+    try {
+      setLinkCode(await getTelegramLinkCode(userId!));
+    } catch (e) {
+      setConnectError(errMsg(e));
+    } finally {
+      setGettingCode(false);
+    }
+  }
+
   async function handleConnect() {
     setConnecting(true);
     setConnectError(null);
     try {
       await connectTelegram(userId!);
+      setLinkCode(null);
       setView((v) => (v ? { ...v, telegram_connected: true } : v));
     } catch (e) {
       setConnectError(errMsg(e));
     } finally {
       setConnecting(false);
+    }
+  }
+
+  async function handleLanguageChange(language: ReportLanguage) {
+    const previous = view?.language ?? "en";
+    setView((v) => (v ? { ...v, language } : v));
+    setLanguageMsg(null);
+    try {
+      await setReportLanguage(userId!, language);
+      setLanguageMsg({ ok: true, text: "Saved" });
+      setTimeout(() => setLanguageMsg(null), 3000);
+    } catch (e) {
+      setView((v) => (v ? { ...v, language: previous } : v));
+      setLanguageMsg({ ok: false, text: errMsg(e) });
     }
   }
 
@@ -356,19 +396,67 @@ export default function SettingsPage() {
                     <p className="mt-1 text-xs text-forest">Bot connected ✓</p>
                   ) : (
                     <div className="mt-2 space-y-2">
-                      <p className="text-xs text-muted">
-                        Send any message to your bot first, then click Connect.
-                      </p>
-                      <button
-                        onClick={handleConnect}
-                        disabled={connecting}
-                        className="text-xs px-3 py-1.5 rounded-[2px] bg-inset
-                          border border-field text-ink
-                          hover:border-forest hover:text-forest
-                          transition-colors disabled:opacity-50"
-                      >
-                        {connecting ? "Connecting…" : "Connect Telegram"}
-                      </button>
+                      {linkCode === null ? (
+                        <>
+                          <p className="text-xs text-muted">
+                            Get a one-time code, send it to your bot, then connect.
+                          </p>
+                          <button
+                            onClick={handleGetCode}
+                            disabled={gettingCode}
+                            className="text-xs px-3 py-1.5 rounded-[2px] bg-inset
+                              border border-field text-ink
+                              hover:border-forest hover:text-forest
+                              transition-colors disabled:opacity-50"
+                          >
+                            {gettingCode ? "Getting a code…" : "Get a code"}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-xs text-muted">
+                            Send this to your bot in Telegram
+                            {linkCode.bot_link ? (
+                              <>
+                                {" "}(or{" "}
+                                <a
+                                  href={linkCode.bot_link}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-forest underline"
+                                >
+                                  open the bot
+                                </a>
+                                )
+                              </>
+                            ) : null}
+                            , then click Connect. The code works once, for 10 minutes.
+                          </p>
+                          <code className="inline-block rounded-[2px] bg-inset px-2 py-1 text-sm text-ink">
+                            /start {linkCode.code}
+                          </code>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={handleConnect}
+                              disabled={connecting}
+                              className="text-xs px-3 py-1.5 rounded-[2px] bg-inset
+                                border border-field text-ink
+                                hover:border-forest hover:text-forest
+                                transition-colors disabled:opacity-50"
+                            >
+                              {connecting ? "Connecting…" : "Connect Telegram"}
+                            </button>
+                            <button
+                              onClick={handleGetCode}
+                              disabled={gettingCode}
+                              className="text-xs px-3 py-1.5 text-muted hover:text-ink
+                                transition-colors disabled:opacity-50"
+                            >
+                              New code
+                            </button>
+                          </div>
+                        </>
+                      )}
                       {connectError && (
                         <p className="text-xs text-terracotta">{connectError}</p>
                       )}
@@ -377,6 +465,37 @@ export default function SettingsPage() {
                 </div>
               </div>
             </div>
+          </section>
+
+          {/* ── 2b. Language (V29) ─────────────────────────────────────── */}
+          <section className="rounded-[4px] border border-line bg-card p-5">
+            <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+              Language
+            </h2>
+            <label htmlFor="report_language" className="block text-xs text-label mb-1.5">
+              Report and delivery language
+            </label>
+            <select
+              id="report_language"
+              value={view?.language ?? "en"}
+              onChange={(e) => handleLanguageChange(e.target.value as ReportLanguage)}
+              className="w-full rounded-[3px] bg-card border border-field
+                px-3 py-2 text-sm text-ink
+                focus:outline-none focus:border-forest transition-colors"
+            >
+              <option value="en">English</option>
+              <option value="he">עברית</option>
+            </select>
+            <p className="mt-1.5 text-xs text-muted">
+              Applies to the next report. Tickers and numbers stay as they are.
+            </p>
+            {languageMsg && (
+              <p
+                className={`mt-1 text-xs ${languageMsg.ok ? "text-forest" : "text-terracotta"}`}
+              >
+                {languageMsg.text}
+              </p>
+            )}
           </section>
 
           {/* ── 3. Timing (only when schedule is active) ──────────────── */}
