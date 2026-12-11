@@ -42,14 +42,14 @@ from app.api.portfolio import router as portfolio_router
 from app.api.import_portfolio import router as import_router
 from app.api.reports import router as reports_router
 from app.api.memories import router as memories_router
+from app.api.finance import router as finance_router  # V32
+from app.finance.reminders import evaluate_finance_reminders_due  # V32
 from app.graph.builder import set_checkpointer
 from app.observability.tracing import flush_tracing
 from app.api.delivery import router as delivery_router
 from app.api.telegram import router as telegram_router
 from app.api.deliveries import router as deliveries_router
 from app.api.auth import router as auth_router
-from app.api.finance import router as finance_router
-from app.finance.reminders import evaluate_finance_reminders_due
 
 # Browser origins permitted to call the API. The Next.js dev server runs on
 # :3000 — a different origin from the backend's :8000 — so its EventSource
@@ -167,11 +167,11 @@ def create_app() -> FastAPI:
     app.include_router(import_router)
     app.include_router(reports_router)
     app.include_router(memories_router)
+    app.include_router(finance_router)  # V32
     app.include_router(delivery_router)
     app.include_router(telegram_router)
     app.include_router(deliveries_router)
     app.include_router(auth_router)
-    app.include_router(finance_router)
 
     return app
 
