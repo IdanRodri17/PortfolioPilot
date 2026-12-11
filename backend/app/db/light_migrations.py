@@ -56,6 +56,9 @@ _STATEMENTS = (
     "telegram_link_expires_at TIMESTAMP WITH TIME ZONE",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS "
     "language VARCHAR NOT NULL DEFAULT 'en'",
+    # ── V30: reports are private until the owner shares them ──
+    "ALTER TABLE reports ADD COLUMN IF NOT EXISTS "
+    "shared BOOLEAN NOT NULL DEFAULT false",
 )
 
 

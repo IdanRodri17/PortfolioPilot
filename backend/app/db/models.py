@@ -8,6 +8,8 @@ V7: User.telegram_chat_id (set by the Telegram connect flow) + DeliveryPreferenc
 V28: PortfolioSnapshot (holdings + USD prices at every delivered report/digest).
 V29: User.telegram_link_code / telegram_link_expires_at (one-time Telegram
      link code) + User.language ("en" | "he").
+V30: Report.shared (a report is readable without login only once its owner
+     shares it).
 
 The langgraph.store.postgres tables for semantic memory (V5) are not
 declared here — they are auto-managed by store.setup() and live
@@ -179,6 +181,8 @@ class Report(Base):
     )
     raw_result = Column(JSONB, nullable=False)
     confidence_flag = Column(String, nullable=True)  # "high" | "low" | None
+    # V30: opt-in public link. False = only the owner can read the report.
+    shared = Column(Boolean, nullable=False, default=False, server_default="false")
 
 
 class PortfolioSnapshot(Base):

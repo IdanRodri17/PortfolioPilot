@@ -3,8 +3,9 @@
 /**
  * /r/[reportId] — public, read-only shared report (V15b).
  *
- * Renders any archived report without a login by fetching the uuid4 capability
- * URL (GET /api/reports/{id}, which V9 deliberately kept open). Reuses
+ * Renders a report without a login via GET /api/reports/{id}. Since V30 that
+ * only works once the owner has shared it (the Share button turns the link on);
+ * otherwise the page shows "This report isn't available". Reuses
  * FinalReportView WITHOUT a reportId, so the report chat stays hidden — a viewer
  * can read and Export-PDF, but not chat or edit. Client component so the fetch
  * runs in the browser (hits the host-published backend), and useParams reads the

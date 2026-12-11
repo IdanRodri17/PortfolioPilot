@@ -326,7 +326,8 @@ Runs are tagged `manual`, `scheduled` or `resume`, carry the `user_id`, and use 
 | `GET` | `/api/portfolio/{user_id}` | Fetch the current portfolio | — | ✅ |
 | `GET` | `/api/generate-report?user_id=...` | Run the graph, stream agent progress + final report | **SSE** | ✅ |
 | `GET` | `/api/reports/history/{user_id}` | List past reports | — | ✅ |
-| `GET` | `/api/reports/{report_id}` | Fetch one historical report | — | ✅ |
+| `GET` | `/api/reports/{report_id}` | Fetch one report (owner, shared, or demo) | — | ✅ |
+| `POST` | `/api/reports/{report_id}/share` | Turn the public `/r/{id}` link on or off (owner) | — | ✅ |
 | `GET` | `/api/memories/{user_id}` | View extracted insights (transparency) | — | ✅ |
 | `DELETE` | `/api/memories/{user_id}` | Wipe memory (demo reset) | — | ✅ |
 | `POST` | `/api/resume-graph?thread_id=...` | Resume an interrupted graph with user decisions | **SSE** | ✅ |
@@ -337,7 +338,7 @@ Runs are tagged `manual`, `scheduled` or `resume`, carry the `user_id`, and use 
 | `POST` | `/api/telegram/connect/{user_id}` | Bind the chat that sent that code (via `getUpdates`) | — | ✅ |
 | `PUT` | `/api/users/{user_id}/language` | Report + delivery language (`en` / `he`) | — | ✅ |
 | `POST` | `/api/deliveries/run-now/{user_id}` | Generate + deliver a briefing immediately | — | ✅ |
-| `POST` | `/api/run-due-deliveries` | Dispatch every delivery currently due | — | ✅ |
+| `POST` | `/api/run-due-deliveries` | Dispatch every delivery currently due (needs `X-Cron-Secret`) | — | ✅ |
 
 `/api/generate-report` is `GET` because the browser's native `EventSource` only supports GET; the portfolio is resolved server-side from `user_id`.
 
