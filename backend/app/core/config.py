@@ -36,6 +36,7 @@ class Settings(BaseSettings):
         V2: + DATABASE_URL (Postgres).
         V3: + TAVILY_API_KEY, + OPENAI_MODEL_SYNTHESIZER upgraded to gpt-4o.
         V7: + TELEGRAM_BOT_TOKEN, RESEND_API_KEY, FROM_EMAIL, PUBLIC_APP_BASE_URL, DUE_CHECK_INTERVAL_MINUTES (delivery + scheduler).
+        V27: + LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY / LANGFUSE_BASE_URL (optional tracing).
     """
 
     model_config = SettingsConfigDict(
@@ -66,6 +67,12 @@ class Settings(BaseSettings):
     # as Israeli-market context in the report; left unset by default so the line
     # only appears when configured.
     bank_of_israel_rate: float | None = None
+    # V27: optional Langfuse tracing. Both keys set => every graph run is traced.
+    # The langfuse SDK reads these (and LANGFUSE_BASE_URL) from os.environ
+    # itself; they're declared here so "is tracing on?" has one typed answer.
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_base_url: str | None = None
 
 
 @lru_cache

@@ -39,6 +39,7 @@ from langgraph.types import Command
 import app.graph.builder as graph_builder
 from app.api.generate import _persist_report
 from app.core.config import get_settings
+from app.observability.tracing import build_run_config
 from app.db.base import SessionLocal
 from app.db.models import User, DeliveryPreference, Report
 from app.delivery.alerts import _fetch_market
@@ -116,7 +117,10 @@ async def deliver_for_user(user_id: str) -> dict:
     #    proposed); we resume with NO approvals = read-only memory for an
     #    unattended run, and the checkpoint reaches END cleanly.
     report_id = str(uuid4())
-    config = {"configurable": {"thread_id": report_id}}
+    # V27: tracing + token/cost accounting ride in the config (tag "scheduled").
+    config, usage = build_run_config(
+        thread_id=report_id, user_id=user_id, run_kind="scheduled"
+    )
     initial_state = {
         "user_id": user_id,
         "portfolio": ctx["portfolio"],
@@ -140,6 +144,7 @@ async def deliver_for_user(user_id: str) -> dict:
 
     if snapshot.next and "human_review" in snapshot.next:
         await graph.ainvoke(Command(resume={"approved_indices": []}), config=config)
+    usage.log_summary(report_id)
 
     payload = (
         final_report.model_dump(mode="json")

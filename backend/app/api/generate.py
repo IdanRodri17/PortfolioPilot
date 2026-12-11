@@ -75,6 +75,7 @@ from app.db.models import User, Report
 from app.schemas.report import AdviceReview, GradedCall, ReportDiff, SentimentFlip
 from app.tools.stock_data import price_on
 import app.graph.builder as graph_builder
+from app.observability.tracing import build_run_config
 
 logger = logging.getLogger(__name__)
 
@@ -310,8 +311,14 @@ async def _report_event_stream(
     now, so every run must pass {"configurable": {"thread_id": ...}}. We reuse
     report_id as the thread_id, so the paused run and its archived report
     share one identifier.
+
+    V27: the config also carries the tracing callbacks (token/cost tracker,
+    plus Langfuse when configured). The usage summary is logged once the
+    report is complete.
     """
-    config = {"configurable": {"thread_id": report_id}}
+    config, usage = build_run_config(
+        thread_id=report_id, user_id=initial_state.get("user_id"), run_kind="manual"
+    )
     final_report = None
     guardrail_passed = None
     run_symbols: dict[str, str] = {}
@@ -383,6 +390,8 @@ async def _report_event_stream(
             report_id,
             initial_state.get("user_id"),
         )
+
+    usage.log_summary(report_id)
 
     # Deliver the report whether or not memory review is pending — the report
     # is never held hostage to approval (design decision).
@@ -513,7 +522,9 @@ class ResumeRequest(BaseModel):
     approved_indices: list[int] = Field(default_factory=list)
 
 
-async def _resume_event_stream(graph, thread_id: str, approved_indices: list[int]):
+async def _resume_event_stream(
+    graph, thread_id: str, approved_indices: list[int], user_id: str | None = None
+):
     """Resume a paused graph from its checkpoint and stream the result (V6).
 
     Uses ainvoke(Command(resume=...)) rather than astream_events: the resume
@@ -522,8 +533,11 @@ async def _resume_event_stream(graph, thread_id: str, approved_indices: list[int
     firehose (which is inconsistent across LangGraph versions). We synthesize
     the memory_saver status events around it and read what was saved from the
     returned final state.
+
+    V27: traced under the same session_id as the original run (thread_id is
+    the report_id), so the run and its resume sit together in Langfuse.
     """
-    config = {"configurable": {"thread_id": thread_id}}
+    config, _ = build_run_config(thread_id=thread_id, user_id=user_id, run_kind="resume")
 
     # Guard: only resume a run actually paused at human_review. An unknown or
     # already-finished thread_id makes Command(resume=...) misbehave; reject it.
@@ -578,7 +592,9 @@ async def resume_graph(
     client consumes this with fetch()+ReadableStream rather than EventSource.
     """
     return StreamingResponse(
-        _resume_event_stream(graph, thread_id, payload.approved_indices),
+        _resume_event_stream(
+            graph, thread_id, payload.approved_indices, user_id=current_user
+        ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
