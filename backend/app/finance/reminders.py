@@ -48,6 +48,7 @@ async def run_for_household(owner: str, now: datetime | None = None) -> dict:
         reminders += _goal_reminders(db, owner, h, today, live_usd_ils)
         reminders += _tax_reminders(db, h, today)
         reminders += forgotten_store.reminders_for(db, h, today)  # V40: yearly הר הכסף check
+        reminders += _child_fund_reminders(db, owner, today)  # V41
         state = {m.id: dict(m.reminder_state or {}) for m in members}
         if members:
             state[None] = state[members[0].id]  # household-level reminders live on the first member
@@ -123,6 +124,33 @@ def _tax_reminders(db, h: dict, today) -> list[dict]:
     except Exception:  # noqa: BLE001 — the other reminders still go out
         db.rollback()
         logger.exception("tax credit reminders failed")
+        return []
+
+
+def _child_fund_reminders(db, owner: str, today) -> list[dict]:
+    """V41: once per comparison period, when a child's fund trails its peers clearly."""
+    from app.db.child_models import ChildSaving
+    from app.finance import child_fund_compare, child_savings
+
+    try:
+        rows = db.query(ChildSaving).filter(
+            ChildSaving.owner_user_id == owner, ChildSaving.fund_id.isnot(None), ChildSaving.held_at != "bank"
+        ).all()
+        if not rows:
+            return []
+        compared = child_fund_compare.compare_for(db, sorted({c.fund_id for c in rows}))
+        out = []
+        for c in rows:
+            if child_savings.age_years(c.birth_date, today) >= 21:
+                continue
+            child = {"id": c.id, "name": c.name, "compare_every_months": c.compare_every_months}
+            r = child_fund_compare.compare_reminder(child, compared[c.fund_id], today)
+            if r:
+                out.append(r)
+        return out
+    except Exception:  # noqa: BLE001 — the other reminders still go out
+        db.rollback()
+        logger.exception("child fund reminders failed for %s", owner)
         return []
 
 

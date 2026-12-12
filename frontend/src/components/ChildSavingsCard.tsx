@@ -3,8 +3,9 @@
 /**
  * Child savings ("חיסכון לכל ילד") on /finance: one card per child with the
  * forecast at 18 and 21 (with and without the parent top-up), the choices at
- * 18, alerts and grant dates. Its own component so finance/page.tsx only
- * grows by one line.
+ * 18, alerts and grant dates. A linked fund number adds a comparison with the
+ * other child-savings funds at the same risk level. Its own component so
+ * finance/page.tsx only grows by one line.
  */
 
 import { useEffect, useState } from "react";
@@ -12,10 +13,14 @@ import {
   addChild,
   deleteChild,
   getChildren,
+  refreshChildFunds,
+  searchChildFunds,
   updateChild,
   type Child,
+  type ChildFundHit,
   type ChildInput,
   type ChildrenResponse,
+  type FundCompare,
   type HeldAt,
   type RiskTrack,
 } from "@/lib/childSavingsApi";
@@ -107,6 +112,7 @@ export default function ChildSavingsCard({ reloadKey, run }: { reloadKey: unknow
               c={c}
               onEdit={() => setEditing(c)}
               onDelete={() => run(() => deleteChild(c.id), "הילד הוסר").then(reload)}
+              onRefreshFunds={() => run(() => refreshChildFunds(), "נתוני הקופות עודכנו").then(reload)}
             />
           ),
         )}
@@ -137,7 +143,17 @@ export default function ChildSavingsCard({ reloadKey, run }: { reloadKey: unknow
   );
 }
 
-function ChildRow({ c, onEdit, onDelete }: { c: Child; onEdit: () => void; onDelete: () => void }) {
+function ChildRow({
+  c,
+  onEdit,
+  onDelete,
+  onRefreshFunds,
+}: {
+  c: Child;
+  onEdit: () => void;
+  onDelete: () => void;
+  onRefreshFunds: () => void;
+}) {
   const f = c.forecast;
   const active = c.parent_topup ? "with_topup" : "without_topup";
   const where = c.held_at === "bank" ? "בבנק" : "בקופת גמל";
@@ -218,6 +234,8 @@ function ChildRow({ c, onEdit, onDelete }: { c: Child; onEdit: () => void; onDel
         </details>
       )}
 
+      {c.fund_compare && <FundCompareBlock fc={c.fund_compare} onRefresh={onRefreshFunds} />}
+
       {nextGrant && (
         <p className="mt-2 text-xs text-faint">
           המענק הבא: {nextGrant.label_he}, {nis(nextGrant.ils)} ב-{mmyyyy(nextGrant.date)}.
@@ -237,6 +255,121 @@ function ChildRow({ c, onEdit, onDelete }: { c: Child; onEdit: () => void; onDel
           מחק
         </button>
       </div>
+    </div>
+  );
+}
+
+const pct = (n: number | null | undefined) => (n == null ? "—" : `${n.toFixed(1)}%`);
+const EVERY_HE: Record<number, string> = { 6: "כל חצי שנה", 12: "פעם בשנה", 24: "כל שנתיים" };
+
+function FundCompareBlock({ fc, onRefresh }: { fc: FundCompare; onRefresh: () => void }) {
+  const tone =
+    fc.status === "switch" ? "text-terracotta" : fc.status === "ok" ? "text-forest" : "text-muted";
+  const w = fc.window_months;
+  return (
+    <div className="mt-3 rounded-[3px] border border-line bg-inset/40 p-3 text-sm">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="text-xs text-faint">
+          השוואת תשואות · קופה {fc.fund_id}
+          {fc.fund_name ? ` · ${fc.fund_name}` : ""}
+        </span>
+        <button className="text-xs text-faint underline hover:text-ink" onClick={onRefresh}>
+          רענון נתוני הקופות
+        </button>
+      </div>
+      <p className={`mt-1 ${tone}`}>{fc.summary_he}</p>
+      {fc.own && w && (
+        <p className="mt-1 text-xs text-muted">
+          הקופה: 12 חודשים {pct(fc.own.y12_pct)}, 3 שנים {pct(fc.own.y36_pct)} בשנה, 5 שנים{" "}
+          {pct(fc.own.y60_pct)} בשנה. נתונים עד {mmyyyy(fc.as_of)}.
+        </p>
+      )}
+      {fc.alternatives.length > 0 && fc.status !== "ok" && (
+        <ul className="mt-1 space-y-0.5 text-xs text-muted">
+          {fc.alternatives.map((a) => (
+            <li key={a.fund_id}>
+              {a.fund_name ?? "קופה"} (קופה {a.fund_id}): {pct(a.yearly_pct)} בשנה, {a.gap_pts.toFixed(1)} נקודות יותר
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-1 text-xs text-faint">
+        בדיקה {EVERY_HE[fc.every_months] ?? `כל ${fc.every_months} חודשים`}, הבאה ב-{mmyyyy(fc.next_check)}.
+        התשואות מגמל-נט, לפני דמי ניהול (ביטוח לאומי משלם אותם עד 21). תשואות עבר לא מבטיחות תשואות בעתיד.
+        {fc.status === "switch" && " מעבר קופה בלי עלות: פונים לקופה החדשה והיא מטפלת בהעברה."}
+      </p>
+    </div>
+  );
+}
+
+function FundPicker({
+  fundId,
+  setFundId,
+  onPick,
+}: {
+  fundId: string;
+  setFundId: (v: string) => void;
+  onPick: (hit: ChildFundHit) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<ChildFundHit[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const search = () => {
+    setBusy(true);
+    setErr(null);
+    searchChildFunds(q.trim())
+      .then((x) => setHits(x.funds))
+      .catch((e: Error) => setErr(e.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="space-y-2 sm:col-span-3">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="מספר קופה (לא חובה, מהדוח השנתי)">
+          <input
+            className={INPUT}
+            inputMode="numeric"
+            value={fundId}
+            onChange={(e) => setFundId(e.target.value.replace(/\D/g, ""))}
+          />
+        </Field>
+        <Field label="או חיפוש לפי שם החברה">
+          <div className="flex gap-2">
+            <input
+              className={`${INPUT} flex-1`}
+              value={q}
+              placeholder="למשל הפניקס"
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && q.trim().length >= 2) search();
+              }}
+            />
+            <button className={BTN} disabled={busy || q.trim().length < 2} onClick={search}>
+              חיפוש
+            </button>
+          </div>
+        </Field>
+      </div>
+      {err && <p className="text-xs text-terracotta">החיפוש לא הצליח: {err}</p>}
+      {hits && hits.length === 0 && <p className="text-xs text-muted">לא נמצאו קופות של חיסכון לכל ילד בשם הזה.</p>}
+      {hits && hits.length > 0 && (
+        <ul className="max-h-40 space-y-1 overflow-y-auto text-xs">
+          {hits.map((h) => (
+            <li key={h.fund_id}>
+              <button
+                className="text-right text-muted hover:text-ink"
+                onClick={() => {
+                  onPick(h);
+                  setHits(null);
+                }}
+              >
+                {h.fund_id} · {h.fund_name} · {h.risk_label_he}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -268,7 +401,13 @@ function ChildForm({
   const [topup, setTopup] = useState(initial?.parent_topup ?? false);
   const [balance, setBalance] = useState(initial?.balance_ils != null ? String(initial.balance_ils) : "");
   const [balanceDate, setBalanceDate] = useState(initial?.balance_date ?? "");
-  const valid = name.trim() !== "" && birth !== "" && (balance === "" || balanceDate !== "");
+  const [fundId, setFundId] = useState(initial?.fund_id ?? "");
+  const [every, setEvery] = useState<6 | 12 | 24>(initial?.compare_every_months ?? 12);
+  const valid =
+    name.trim() !== "" &&
+    birth !== "" &&
+    (balance === "" || balanceDate !== "") &&
+    (fundId === "" || /^\d{3,8}$/.test(fundId));
   return (
     <div className="space-y-3 rounded-[3px] border border-line bg-inset/40 p-3">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -305,6 +444,30 @@ function ChildForm({
             </select>
           </Field>
         )}
+        {heldAt === "gemel" && (
+          <FundPicker
+            fundId={fundId}
+            setFundId={setFundId}
+            onPick={(h) => {
+              setFundId(h.fund_id);
+              if (!provider.trim() && h.fund_name) setProvider(h.fund_name.slice(0, 60));
+              if (h.risk === "low" || h.risk === "medium" || h.risk === "high") setTrack(h.risk);
+            }}
+          />
+        )}
+        {heldAt === "gemel" && fundId !== "" && (
+          <Field label="השוואה לקופות אחרות">
+            <select
+              className={INPUT}
+              value={every}
+              onChange={(e) => setEvery(Number(e.target.value) as 6 | 12 | 24)}
+            >
+              <option value={6}>כל חצי שנה</option>
+              <option value={12}>פעם בשנה</option>
+              <option value={24}>כל שנתיים</option>
+            </select>
+          </Field>
+        )}
         <Field label="יתרה ידועה (₪, לא חובה)">
           <input className={INPUT} type="number" min={0} value={balance} onChange={(e) => setBalance(e.target.value)} />
         </Field>
@@ -317,7 +480,8 @@ function ChildForm({
         תוספת הורים מקצבת הילדים מופעלת
       </label>
       <p className="text-xs text-faint">
-        את היתרה והמסלול אפשר למצוא בדוח השנתי מהקופה או הבנק. לא שומרים מספרי זהות או חשבון.
+        את היתרה, המסלול ומספר הקופה אפשר למצוא בדוח השנתי מהקופה או הבנק. מספר הקופה הוא מספר ציבורי של
+        המסלול, לא מספר חשבון. לא שומרים מספרי זהות או חשבון.
       </p>
       <div className="flex gap-2">
         <button
@@ -335,6 +499,8 @@ function ChildForm({
               balance_ils: balance === "" ? null : Number(balance),
               balance_date: balance === "" ? null : balanceDate,
               expected_return_pct: initial?.expected_return_pct ?? null,
+              fund_id: heldAt === "gemel" && fundId !== "" ? fundId : null,
+              compare_every_months: every,
             })
           }
         >

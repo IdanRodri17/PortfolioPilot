@@ -53,6 +53,7 @@ from app.api.tax_credits import router as tax_credits_router  # V40
 from app.api.insurance_check import router as insurance_check_router  # V40
 from app.finance.reminders import evaluate_finance_reminders_due  # V32
 from app.finance.fund_returns import evaluate_fund_returns_due  # V34
+from app.finance.child_fund_compare import evaluate_child_fund_compare_due  # V41
 from app.graph.builder import set_checkpointer
 from app.observability.tracing import flush_tracing
 from app.api.delivery import router as delivery_router
@@ -137,6 +138,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         max_instances=1,
         coalesce=True,
         next_run_time=datetime.now(timezone.utc) + timedelta(minutes=2),
+    )
+    # V41: returns of every child-savings fund, for comparing a child's fund
+    # with its peers. Refetched only when older than ~25 days.
+    scheduler.add_job(
+        evaluate_child_fund_compare_due,
+        "interval",
+        hours=6,
+        id="child_fund_compare",
+        max_instances=1,
+        coalesce=True,
+        next_run_time=datetime.now(timezone.utc) + timedelta(minutes=4),
     )
     scheduler.start()
     logger.warning(
