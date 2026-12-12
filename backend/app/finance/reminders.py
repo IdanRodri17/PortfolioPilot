@@ -57,6 +57,7 @@ def collect_reminders(db, owner: str, h: dict, today) -> list[dict]:
     reminders += _job_refund_reminders(db, owner, h, today)  # V45
     reminders += _cash_reminders(db, owner, h, today)  # V46
     reminders += _reserve_benefit_reminders(db, owner, h, today)  # V47
+    reminders += _bank_fee_reminders(db, owner, h, today)  # V48
     return reminders
 
 
@@ -231,6 +232,20 @@ def _reserve_benefit_reminders(db, owner: str, h: dict, today) -> list[dict]:
     except Exception:  # noqa: BLE001 — the other reminders still go out
         db.rollback()
         logger.exception("reserve benefit reminders failed for %s", owner)
+        return []
+
+
+def _bank_fee_reminders(db, owner: str, h: dict, today) -> list[dict]:
+    """V48: fees above the reform caps, and a look at the first statement after July 2027."""
+    from app.api.bank_fees import load
+    from app.finance import bank_fees
+
+    try:
+        mid = h["members"][0]["id"] if h["members"] else None
+        return bank_fees.reminders(bank_fees.check(load(db, owner), today), mid, today)
+    except Exception:  # noqa: BLE001 — the other reminders still go out
+        db.rollback()
+        logger.exception("bank fee reminders failed for %s", owner)
         return []
 
 

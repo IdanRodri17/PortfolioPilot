@@ -313,6 +313,17 @@ until the request is marked. Sources: Kol Zchut, Bizportal (26/11/2026), Makor
 Rishon, checked 12/12/2026. Routes: `GET /api/finance/reserve-benefits`,
 `PUT /api/finance/reserve-benefits/{member_id}`.
 
+**Bank fee reform (V48).** The "עמלות בנק" card takes the monthly account fee,
+the debit card fee and rough actions a month (from the statement) and holds
+them against the Bank of Israel reform (circular ח-06-2851): a debit card at
+most 7 ₪ a month from 1/10/2026, and from 1/7/2027 one account fee of at most
+10 ₪ for up to 100 actions (5 ₪ for 0-2, plus up to 1 ₪ per action above 100).
+Before July 2027 it says how much the fee should drop and suggests asking the
+bank about a cheaper track; after, it flags a fee above the cap. Half-yearly
+reminders, and one in July-August 2027 to check the first statement. A
+household with no fees (ONE ZERO lists 0 ₪) gets nothing. Routes: `GET`/`PUT
+/api/finance/bank-fees`.
+
 ### Known limits
 
 The real column headers of both exports and the clearing house XML tags were
