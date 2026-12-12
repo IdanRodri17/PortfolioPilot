@@ -27,6 +27,7 @@ PortfolioPilot analyzes a user's stock holdings, reads real-time market news, ch
 - [Getting started](#getting-started)
 - [API reference](#api-reference)
 - [Engineering decisions](#engineering-decisions)
+- [Household finance (V32)](#household-finance-v32)
 - [Roadmap](#roadmap)
 - [Author](#author)
 - [License](#license)
@@ -400,6 +401,74 @@ A few deliberate choices that shape the codebase:
 - **Thin tool wrappers.** yfinance and Tavily are each touched in exactly one module, normalized to a single custom exception type, so a provider swap stays contained and nodes never import an SDK directly.
 - **Graceful degradation inside parallel branches.** A failed news fetch returns a degraded "data unavailable" insight rather than propagating and failing the whole report.
 - **Lifespan-managed persistence.** Database tables and the `PostgresStore` are provisioned in a FastAPI `lifespan` context manager — one place for startup setup and clean shutdown, ready to host the V6 checkpointer alongside.
+
+---
+
+## Household finance (V32)
+
+`/finance` turns PortfolioPilot into a wrapper for a household's long-term money:
+pension funds, keren hishtalmut, kupot gemel, managers' insurance, insurance
+policies, and the yearly Israeli tax chores (Form 106, tax refund, tax
+coordination, Form 101). One household holds up to 6 members; every row belongs
+to one member, so each person's data stays separate, and the dashboard can show
+one member or the whole house.
+
+**Privacy.** No bank or provider passwords and no scraping: data comes in only by
+uploading the official export files (or our CSV template, or by hand). Files are
+parsed in memory and never written to disk; national ID (ת"ז) columns and XML tags
+are never read, and account / policy numbers are stored masked (last 4 only).
+All numbers (totals, fees, flags, credit points) are computed in plain Python.
+
+### Getting your files
+
+**Pension clearing house (savings):** [swiftness.co.il](https://www.swiftness.co.il)
+→ "המסלקה הפנסיונית" → register (desktop computer only; identity is checked with a
+credit card that isn't charged, or a temporary password from Israel Post) → request
+"all companies" (a one-time request costs ₪14) → the answer arrives within hours
+and stays available for 7 business days. Download the Excel file, or the ZIP and
+extract the XML from it (the ZIP is password-protected; upload the XML, not the
+ZIP). Each person requests their own.
+
+**Har HaBituach (insurance):** [harb.cma.gov.il](https://harb.cma.gov.il) → sign in
+with the national identification service (ID, password, SMS) → "ייצוא לאקסל".
+Health, life, car, home and travel policies all come in one file.
+
+Then: `/finance` → "ייבוא קובץ" → pick the member → choose the file → check the
+preview (untick rows you don't want) → save. Re-importing a newer file updates
+the same accounts and keeps the previous balance, so the dashboard shows the
+change since the last import.
+
+### What it flags (dashboard)
+
+High management fees (by product type), an account with no deposit for 6 months,
+a keren hishtalmut that becomes liquid (6 years), more than one active pension
+fund, a policy that ends within 45 days, possible double cover (same branch at two
+companies), and data older than 4 months.
+
+### Reminders (Telegram / email, 09:00–21:00 Israel time)
+
+Sent through the channels already set in Settings, once per reminder key:
+
+| When | Reminder |
+|---|---|
+| Jan–Feb | Fill Form 101 at each employer; includes reservist credit points when combat days were entered for the previous year |
+| Apr–Jun | Collect last year's Form 106 from every employer (until marked received) |
+| From May | Check a tax refund for last year: generic if nothing was entered, specific when the year shows two employers without coordination, a job change, months without work or reservist days |
+| Nov–Dec | Last call for the year that drops out of the 6-year refund window |
+| Monthly | Two employers this year and no tax coordination yet |
+| 30 days before | A keren hishtalmut becoming liquid; a policy ending |
+| Quarterly | Data is older than 4 months: request a fresh clearing-house file |
+
+"שלח עכשיו" on the page sends the open reminders immediately.
+
+### Known limits
+
+The real column headers of both exports and the clearing house XML tags were
+checked against public samples and fixtures, not against a live file; the
+importer is tolerant and always shows a preview, and unknown files can use the
+CSV template. Legacy `.xls` (BIFF) must be saved as `.xlsx` or CSV first. Tax
+rules (credit-point values, reservist table) are for 2026 and need a yearly
+update in `app/finance/logic.py`.
 
 ---
 
