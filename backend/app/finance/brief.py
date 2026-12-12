@@ -41,10 +41,9 @@ def finance_lines_for_user(
         today = today_local()
         summary = logic.summarize(h["members"], h["accounts"], h["policies"])
         flags = logic.compute_flags(h["accounts"], h["policies"], today)
-        reminders = logic.compute_reminders(
-            h["members"], h["accounts"], h["policies"], h["tax_years"], today
-        )
-        lines = finance_brief_lines(summary, flags, reminders, lang)
+        # V42: reminders now have their own "money deadlines" section in the
+        # digest (app/finance/nudge_store.py), so they aren't repeated here.
+        lines = finance_brief_lines(summary, flags, [], lang)
         lines += forgotten_store.brief_lines_for(db, h, today, lang)  # V40
         try:
             live = {user_id: portfolio_usd} if portfolio_usd else None

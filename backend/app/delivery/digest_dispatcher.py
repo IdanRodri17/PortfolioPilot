@@ -37,6 +37,7 @@ from app.delivery.snapshots import latest_snapshot, save_snapshot, snapshot_befo
 from app.finance.brief import finance_lines_for_user
 from app.finance.gains_tax import tax_lines
 from app.finance.gains_tax_live import gains_tax_for
+from app.finance.nudge_store import digest_lines_for_user as nudge_lines_for_user
 from app.observability.tracing import build_run_config
 from app.tools.email_sender import send_email
 from app.tools.telegram_sender import send_telegram_message
@@ -170,6 +171,8 @@ async def run_digest(
 
     base_url = get_settings().public_app_base_url
     lang = ctx["language"]
+    # V42: money deadlines coming up (plain Python, never through the LLM).
+    facts["nudge_lines"] = nudge_lines_for_user(user_id, kind, lang)
     if kind in ("brief", "monthly"):
         # V33: household finance lines (plain Python, never through the LLM).
         fx = facts.get("fx") or {}

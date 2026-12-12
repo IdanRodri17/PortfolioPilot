@@ -12,6 +12,18 @@ def _ils(v: float) -> str:
     return f"₪{v:,.0f}"
 
 
+def _due_and_source(r: dict, L: str, html_link: bool = True) -> str:
+    """V42: "by dd/mm/yyyy · source" under a reminder that has them."""
+    parts = []
+    due = r.get("due_date")
+    if due:
+        parts.append(f"עד {due:%d/%m/%Y}" if L == "he" else f"By {due:%d/%m/%Y}")
+    url = r.get("source_url")
+    if url and html_link:
+        parts.append(f'<a href="{escape(url)}">{"מקור" if L == "he" else "Source"}</a>')
+    return " · ".join(parts)
+
+
 def render_reminders_telegram(reminders: list[dict], base_url: str, lang: str | None) -> str:
     L = _lang(lang)
     head = "<b>PortfolioPilot</b> — " + ("תזכורות כספים" if L == "he" else "household finance reminders")
@@ -19,6 +31,9 @@ def render_reminders_telegram(reminders: list[dict], base_url: str, lang: str | 
     for r in reminders:
         lines.append(f"<b>{escape(r[f'title_{L}'])}</b>")
         lines.append(escape(r[f"body_{L}"]))
+        extra = _due_and_source(r, L)
+        if extra:
+            lines.append(extra)
         lines.append("")
     link = "לפתוח את דף הכספים" if L == "he" else "Open household finance"
     lines.append(f'<a href="{escape(base_url)}/finance">{link} →</a>')
@@ -32,7 +47,9 @@ def render_reminders_email(reminders: list[dict], base_url: str, lang: str | Non
     cards = "".join(
         '<div style="border:1px solid #e5e0d6;border-radius:10px;padding:14px 16px;margin:0 0 10px;">'
         f'<div style="font-weight:600;margin-bottom:4px;">{escape(r[f"title_{L}"])}</div>'
-        f'<div style="line-height:1.55;">{escape(r[f"body_{L}"])}</div></div>'
+        f'<div style="line-height:1.55;">{escape(r[f"body_{L}"])}</div>'
+        + (f'<div style="margin-top:6px;font-size:13px;color:#6b665d;">{_due_and_source(r, L)}</div>' if _due_and_source(r, L) else "")
+        + "</div>"
         for r in reminders
     )
     link = "לפתוח את דף הכספים" if L == "he" else "Open household finance"

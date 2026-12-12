@@ -52,6 +52,7 @@ _S: dict[str, dict[str, str]] = {
         "this_month_est": "This month (estimated from prices)",
         "events_month": "📅 The month ahead",
         "finance": "💼 Household finance",
+        "nudges": "⏰ Money deadlines",
         "tax": "🧾 Tax on gains (estimate)",
         "value": "Portfolio value",
         "since": "Since {date}",
@@ -99,6 +100,7 @@ _S: dict[str, dict[str, str]] = {
         "this_month_est": "החודש (הערכה לפי המחירים)",
         "events_month": "📅 בחודש הקרוב",
         "finance": "💼 הכסף של הבית",
+        "nudges": "⏰ מועדי כסף קרובים",
         "tax": "🧾 מס על רווחים (הערכה)",
         "value": "שווי התיק",
         "since": "מאז {date}",
@@ -388,6 +390,10 @@ def _view(facts: dict, narrative: dict | None, lang: str) -> dict:
             sections.append(
                 {"heading": _t(lang, "tax"), "lines": [_e(x) for x in facts["tax_lines"]]}
             )
+
+    if facts.get("nudge_lines"):
+        # V42: deadlines from the money calendar and the household's reminders.
+        sections.append({"heading": _t(lang, "nudges"), "lines": [_e(x) for x in facts["nudge_lines"]]})
 
     ahead = _event_lines(facts, lang)
     if n.get("watch_next"):

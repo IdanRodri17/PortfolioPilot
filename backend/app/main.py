@@ -51,6 +51,7 @@ from app.api.forgotten import router as forgotten_router  # V40
 from app.api.children import router as children_router  # child savings
 from app.api.tax_credits import router as tax_credits_router  # V40
 from app.api.insurance_check import router as insurance_check_router  # V40
+from app.api.nudges import router as nudges_router  # V42
 from app.finance.reminders import evaluate_finance_reminders_due  # V32
 from app.finance.fund_returns import evaluate_fund_returns_due  # V34
 from app.finance.child_fund_compare import evaluate_child_fund_compare_due  # V41
@@ -205,6 +206,7 @@ def create_app() -> FastAPI:
     app.include_router(children_router)  # child savings
     app.include_router(tax_credits_router)  # V40
     app.include_router(insurance_check_router)  # V40
+    app.include_router(nudges_router)  # V42
     app.include_router(delivery_router)
     app.include_router(telegram_router)
     app.include_router(deliveries_router)

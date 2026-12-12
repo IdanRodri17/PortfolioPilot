@@ -22,6 +22,7 @@ import ForgottenMoney from "@/components/finance/ForgottenMoney";
 import ChildSavingsCard from "@/components/ChildSavingsCard";
 import { TaxBenefits } from "./_tax/TaxBenefits"; // V40
 import InsuranceCheckCard from "@/components/InsuranceCheckCard";
+import MoneyNudges from "@/components/finance/MoneyNudges"; // V42
 import {
   addAccount,
   addGoal,
@@ -633,45 +634,26 @@ function Reminders({
   memberName: Map<number, string>;
   run: Run;
 }) {
+  // V42: every reminder source, snooze / close, and the money calendar.
   return (
-    <section className={SECTION}>
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className={H2 + " mb-0"}>תזכורות פתוחות</h2>
-        <button
-          className={BTN}
-          onClick={() =>
-            run(async () => {
-              const r = await sendRemindersNow();
-              if (r.due === 0) throw new Error("אין כרגע תזכורת חדשה לשלוח (כל מה שפתוח כבר נשלח).");
-              const ok = Object.values(r.sent).some((ch) => Object.values(ch).includes("sent"));
-              if (!ok)
-                throw new Error(
-                  "לא נשלח כלום: צריך להפעיל טלגרם או מייל בהגדרות (Settings), ואז לנסות שוב.",
-                );
-            }, "נשלח בטלגרם או במייל לפי ההגדרות")
-          }
-        >
-          שלח עכשיו
-        </button>
-      </div>
-      {h.reminders.length === 0 ? (
-        <p className="text-sm text-muted">אין כרגע משהו שמחכה לכם.</p>
-      ) : (
-        <ul className="space-y-3">
-          {h.reminders.map((r) => (
-            <li key={r.key} className="border-r-2 border-ochre pr-3">
-              <div className="text-sm font-medium">
-                {r.title_he}
-                {r.member_id != null && (
-                  <span className="mr-2 text-xs text-faint">({memberName.get(r.member_id)})</span>
-                )}
-              </div>
-              <div className="mt-0.5 whitespace-pre-line text-sm text-muted">{r.body_he}</div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <MoneyNudges
+      reloadKey={h}
+      memberName={memberName}
+      onSendNow={() =>
+        run(async () => {
+          const r = await sendRemindersNow();
+          if (r.due === 0)
+            throw new Error(
+              "אין כרגע תזכורת חדשה לשלוח (מה שפתוח כבר נשלח, או שהגעתם למכסה השבועית).",
+            );
+          const ok = Object.values(r.sent).some((ch) => Object.values(ch).includes("sent"));
+          if (!ok)
+            throw new Error(
+              "לא נשלח כלום: צריך להפעיל טלגרם או מייל בהגדרות (Settings), ואז לנסות שוב.",
+            );
+        }, "נשלח בטלגרם או במייל לפי ההגדרות")
+      }
+    />
   );
 }
 
