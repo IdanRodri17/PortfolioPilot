@@ -8,7 +8,7 @@ import logging
 
 from app.db.base import SessionLocal
 from app.finance import goals as goal_logic
-from app.finance import goals_store, logic, networth, networth_store
+from app.finance import forgotten_store, goals_store, logic, networth, networth_store
 from app.finance.render import finance_brief_lines
 
 logger = logging.getLogger(__name__)
@@ -45,6 +45,7 @@ def finance_lines_for_user(
             h["members"], h["accounts"], h["policies"], h["tax_years"], today
         )
         lines = finance_brief_lines(summary, flags, reminders, lang)
+        lines += forgotten_store.brief_lines_for(db, h, today, lang)  # V40
         try:
             live = {user_id: portfolio_usd} if portfolio_usd else None
             nw = networth_store.household_networth(db, owner, h, usd_ils, today, live=live)

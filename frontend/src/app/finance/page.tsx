@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useUserId } from "@/lib/useUserId";
+import ForgottenMoney from "@/components/finance/ForgottenMoney";
 import {
   addAccount,
   addGoal,
@@ -187,6 +188,7 @@ export default function FinancePage() {
             <Totals h={h} memberFilter={memberFilter} setMemberFilter={setMemberFilter} />
             <Reminders h={h} memberName={memberName} run={run} />
             <Flags h={h} memberName={memberName} />
+            <ForgottenMoney reloadKey={h} memberName={memberName} />
             <Accounts
               rows={shown(h.accounts)}
               memberName={memberName}
