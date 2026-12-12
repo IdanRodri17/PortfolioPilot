@@ -20,7 +20,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
 from app.db import finance_models as fm
-from app.db.models import DeliveryPreference, User
+from app.db.models import DeliveryPreference, Portfolio, PortfolioSnapshot, User
 from app.finance import logic
 from app.finance.parsers import (
     ImportFormatError,
@@ -281,8 +281,8 @@ def db():
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
-    tables = [User.__table__, DeliveryPreference.__table__] + [
-        m.__table__ for m in (fm.HouseholdMember, fm.SavingsAccount, fm.SavingsBalancePoint, fm.InsurancePolicy, fm.TaxYear, fm.FundMonthlyReturn)
+    tables = [User.__table__, DeliveryPreference.__table__, Portfolio.__table__, PortfolioSnapshot.__table__] + [
+        m.__table__ for m in (fm.HouseholdMember, fm.SavingsAccount, fm.SavingsBalancePoint, fm.InsurancePolicy, fm.TaxYear, fm.FundMonthlyReturn, fm.NetWorthPoint, fm.SavingsGoal)
     ]
     Base.metadata.create_all(engine, tables=tables)
     s = sessionmaker(bind=engine, expire_on_commit=False)()

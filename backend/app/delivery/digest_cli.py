@@ -53,7 +53,7 @@ async def _main(args) -> int:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--user-id", required=True)
-    p.add_argument("--kind", choices=["pulse", "brief"], default="pulse")
+    p.add_argument("--kind", choices=["pulse", "brief", "monthly"], default="pulse")
     p.add_argument("--send", action="store_true", help="really send (default: dry run)")
     p.add_argument("--facts", action="store_true", help="also print the computed facts")
     args = p.parse_args()

@@ -23,6 +23,8 @@ else is a 404 (never reveal that another household's row exists).
     PUT    /api/finance/accounts/{id}/fund        link an account to its fund number
     POST   /api/finance/returns/refresh           pull official monthly returns now
     GET    /api/finance/funds/search              find a fund number by name
+    GET    /api/finance/networth                  portfolio + savings in shekels (V36)
+    GET/POST/PUT/DELETE /api/finance/goals[/id]   savings goals + progress (V39)
 
 Uploads arrive as base64 JSON, not multipart, so no python-multipart
 dependency. The file is parsed in memory and never written to disk.
@@ -45,9 +47,10 @@ from app.db.finance_models import (
     SavingsAccount,
     SavingsBalancePoint,
     TaxYear,
+    SavingsGoal,
 )
 from app.db.models import User
-from app.finance import fund_returns, logic
+from app.finance import fund_returns, goals_store, logic, networth_store
 from app.finance.parsers import ImportFormatError, mask_ref, parse_upload, template_csv
 from app.schemas.finance import (
     AccountIn,
@@ -59,6 +62,7 @@ from app.schemas.finance import (
     MemberPatch,
     PolicyIn,
     TaxYearIn,
+    GoalIn,
 )
 
 router = APIRouter(prefix="/api/finance", tags=["finance"])
@@ -228,6 +232,82 @@ def get_household(db: Session = Depends(get_db), user_id: str = Depends(require_
         "reminders": logic.compute_reminders(h["members"], h["accounts"], h["policies"], h["tax_years"], today),
         "today": today,
     }
+
+
+# ─── net worth (V36) ─────────────────────────────────────────────────────────
+
+
+def live_usd_ils() -> float | None:
+    """The live USD/ILS rate, or None when only the hardcoded fallback is left."""
+    from app.tools.stock_data import fx_rate_is_live, usd_ils_rate
+
+    try:
+        rate = usd_ils_rate()
+        return rate if fx_rate_is_live() else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+@router.get("/networth")
+def get_networth(db: Session = Depends(get_db), user_id: str = Depends(require_user)) -> dict:
+    """All of the household's money: each linked login's portfolio (from its
+    latest snapshot) plus the savings accounts, liquid vs locked, and the change
+    over about a month. Also stores today's point for that change."""
+    owner = _ctx(db, user_id)
+    h = load_household(db, owner)
+    today = today_local()
+    out = networth_store.household_networth(db, owner, h, live_usd_ils(), today)
+    out["history"] = networth_store.history(db, owner)
+    out["goals"] = goals_store.goals_with_progress(db, owner, h, out["networth"], today)
+    return out
+
+
+# ─── savings goals (V39) ─────────────────────────────────────────────────────
+
+
+def _goal_or_404(db: Session, owner: str, goal_id: int) -> SavingsGoal:
+    g = db.get(SavingsGoal, goal_id)
+    if g is None or g.owner_user_id != owner:
+        raise HTTPException(status_code=404, detail="Goal not found.")
+    return g
+
+
+@router.get("/goals")
+def list_goals(db: Session = Depends(get_db), user_id: str = Depends(require_user)) -> list[dict]:
+    owner = _ctx(db, user_id)
+    h = load_household(db, owner)
+    today = today_local()
+    nw = networth_store.household_networth(db, owner, h, live_usd_ils(), today, record=False)
+    return goals_store.goals_with_progress(db, owner, h, nw["networth"], today)
+
+
+@router.post("/goals", status_code=201)
+def add_goal(body: GoalIn, db: Session = Depends(get_db), user_id: str = Depends(require_user)) -> dict:
+    owner = _ctx(db, user_id)
+    g = SavingsGoal(owner_user_id=owner, **body.model_dump())
+    db.add(g)
+    db.commit()
+    return {"id": g.id}
+
+
+@router.put("/goals/{goal_id}")
+def edit_goal(
+    goal_id: int, body: GoalIn, db: Session = Depends(get_db), user_id: str = Depends(require_user)
+) -> dict:
+    owner = _ctx(db, user_id)
+    g = _goal_or_404(db, owner, goal_id)
+    for k, v in body.model_dump().items():
+        setattr(g, k, v)
+    db.commit()
+    return {"id": g.id}
+
+
+@router.delete("/goals/{goal_id}", status_code=204)
+def delete_goal(goal_id: int, db: Session = Depends(get_db), user_id: str = Depends(require_user)) -> Response:
+    owner = _ctx(db, user_id)
+    db.delete(_goal_or_404(db, owner, goal_id))
+    db.commit()
+    return Response(status_code=204)
 
 
 # ─── members & linking ───────────────────────────────────────────────────────

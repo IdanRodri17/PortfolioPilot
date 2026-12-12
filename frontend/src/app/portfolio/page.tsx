@@ -22,18 +22,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { getPortfolio, upsertPortfolio, validateTicker } from "@/lib/api";
+import { getPortfolio, getTaxEstimate, upsertPortfolio, validateTicker } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
-import { rowsToPayload, type Row, type TickerStatus } from "@/lib/portfolio";
-import type { RiskProfile } from "@/lib/types";
-import { RiskProfileSelector } from "@/components/RiskProfileSelector";
-
-import { useUserId } from "@/lib/useUserId";
 
 type LoadState = "loading" | "ready" | "error";
 type SaveState =
   | { status: "idle" | "saving" | "saved" }
   | { status: "error"; message: string };
+
 
 function TickerStatusLine({ status }: { status?: TickerStatus }) {
   if (!status) return null;
@@ -87,6 +83,7 @@ export default function PortfolioEditorPage() {
             data.cost_basis && data.cost_basis[symbol] != null
               ? String(data.cost_basis[symbol])
               : "",
+          buyDate: data.cost_dates?.[symbol] ?? "",
         }));
         // V22: the trending card's "+ Add" lands here as ?add=SYMBOL — prepend an
         // empty row for it (unless already held) so the user just fills quantity.
@@ -100,6 +97,7 @@ export default function PortfolioEditorPage() {
             symbol: addSymbol,
             quantity: "",
             buyPrice: "",
+            buyDate: "",
           });
         }
         setRows(loaded);
@@ -163,7 +161,7 @@ export default function PortfolioEditorPage() {
 
   function updateRow(
     id: string,
-    field: "symbol" | "quantity" | "buyPrice",
+    field: "symbol" | "quantity" | "buyPrice" | "buyDate",
     value: string,
   ) {
     setRows((prev) =>
@@ -175,7 +173,7 @@ export default function PortfolioEditorPage() {
   function addRow() {
     setRows((prev) => [
       ...prev,
-      { id: crypto.randomUUID(), symbol: "", quantity: "", buyPrice: "" },
+      { id: crypto.randomUUID(), symbol: "", quantity: "", buyPrice: "", buyDate: "" },
     ]);
     touched();
   }
@@ -186,7 +184,7 @@ export default function PortfolioEditorPage() {
   }
 
   async function handleSave() {
-    const { assets, cost_basis, error } = rowsToPayload(rows);
+    const { assets, cost_basis, cost_dates, error } = rowsToPayload(rows);
     if (error) {
       setSave({ status: "error", message: error });
       return;
@@ -197,6 +195,7 @@ export default function PortfolioEditorPage() {
         user_id: userId!,
         assets: assets!,
         cost_basis,
+        cost_dates,
         risk_profile: riskProfile,
       });
       setSave({ status: "saved" });
@@ -259,7 +258,8 @@ export default function PortfolioEditorPage() {
               </h2>
               <p className="mb-3 text-xs text-faint">
                 Quantities can be fractional. Buy price is optional — enter it in
-                the currency shown for each ticker to track your gain/loss.
+                the currency shown for each ticker to track your gain/loss. The buy
+                date is optional too; it makes the tax estimate below more accurate.
               </p>
               <div className="space-y-3">
                 {rows.map((row) => {
@@ -301,6 +301,14 @@ export default function PortfolioEditorPage() {
                                 : "Buy price (opt)"
                             }
                             className="min-h-[40px] min-w-0 flex-1 rounded-[3px] border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
+                          />
+                          <input
+                            value={row.buyDate}
+                            onChange={(e) => updateRow(row.id, "buyDate", e.target.value)}
+                            type="date"
+                            aria-label={`Buy date for ${row.symbol || "asset"}`}
+                            title="Buy date (optional)"
+                            className="min-h-[40px] w-full rounded-[3px] border border-field bg-card px-2 py-2 font-mono text-sm text-ink focus:border-forest focus:outline-none sm:w-36"
                           />
                         </div>
                         <button
@@ -353,9 +361,131 @@ export default function PortfolioEditorPage() {
                 </span>
               )}
             </section>
+
+            <TaxEstimateCard userId={userId} />
           </div>
         )}
       </div>
     </main>
+  );
+}
+
+// ─── V38: tax if everything were sold today ─────────────────────────────────
+
+const nis = (n: number) => `₪${Math.round(n).toLocaleString("en-US")}`;
+const signedNis = (n: number) => `${n >= 0 ? "+" : "-"}${nis(Math.abs(n))}`;
+
+function TaxEstimateCard({ userId }: { userId: string | null }) {
+  const [est, setEst] = useState<TaxEstimate | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function run() {
+    if (!userId) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      setEst(await getTaxEstimate(userId));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="rounded-[4px] border border-line bg-card p-5">
+      <h2 className="mb-1 font-serif text-lg font-medium text-ink">Tax if you sold today</h2>
+      <p className="mb-3 text-xs text-faint">
+        Israeli capital-gains tax (25%) on the saved portfolio at live prices, with gains
+        and losses offset. Save first if you changed anything. An estimate for planning,
+        not tax advice.
+      </p>
+      <button
+        onClick={run}
+        disabled={busy || !userId}
+        className="rounded-[2px] border border-field bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
+      >
+        {busy ? "Pricing…" : est ? "Recalculate" : "Estimate the tax"}
+      </button>
+      {err && <p className="mt-3 text-sm text-terracotta">{err}</p>}
+      {est && (
+        <div className="mt-4 space-y-3 text-sm">
+          {est.rows.length === 0 ? (
+            <p className="text-muted">Add buy prices above to see an estimate.</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Figure label="Value" value={nis(est.value_ils)} />
+                <Figure label="Taxable gain" value={signedNis(est.net_gain_ils)} />
+                <Figure label="Tax" value={nis(est.tax_ils)} />
+                <Figure label="Left after tax" value={nis(est.after_tax_ils)} />
+              </div>
+              {est.carry_loss_ils > 0 && (
+                <p className="text-muted">
+                  A net loss of {nis(est.carry_loss_ils)}: no tax, and it can offset other
+                  gains this year.
+                </p>
+              )}
+              <table className="w-full text-left text-xs">
+                <thead className="text-faint">
+                  <tr>
+                    <th className="py-1 font-normal">Holding</th>
+                    <th className="py-1 font-normal">Value</th>
+                    <th className="py-1 font-normal">Taxable gain</th>
+                    <th className="py-1 font-normal">How</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {est.rows.map((r) => (
+                    <tr key={r.symbol} className="border-t border-line">
+                      <td className="py-1 font-mono">{r.symbol}</td>
+                      <td className="py-1">{nis(r.value_ils)}</td>
+                      <td className={`py-1 ${r.taxable_ils >= 0 ? "text-forest" : "text-terracotta"}`}>
+                        {signedNis(r.taxable_ils)}
+                      </td>
+                      <td className="py-1 text-muted">
+                        {r.method === "ils"
+                          ? "Shekel gain, before inflation"
+                          : r.capped_by_shekel
+                            ? "Dollar gain, capped at the shekel gain"
+                            : "Dollar gain at today's rate"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <ul className="list-disc space-y-1 pl-5 text-xs text-faint">
+                {est.missing_cost.length > 0 && (
+                  <li>No buy price, so left out: {est.missing_cost.join(", ")}.</li>
+                )}
+                {est.missing_date.length > 0 && (
+                  <li>
+                    No buy date for {est.missing_date.join(", ")}: if the dollar was higher
+                    when you bought, the real tax is lower than this.
+                  </li>
+                )}
+                {est.any_upper_bound && (
+                  <li>
+                    Shekel holdings use the nominal gain; the law taxes only the gain above
+                    inflation, so the real tax is lower.
+                  </li>
+                )}
+                <li>Surtax on high incomes is not included. Israeli banks withhold this tax when you sell.</li>
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-xs text-faint">{label}</div>
+      <div className="mt-0.5 font-serif text-lg text-ink">{value}</div>
+    </div>
   );
 }

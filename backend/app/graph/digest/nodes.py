@@ -50,6 +50,7 @@ logger = logging.getLogger(__name__)
 
 # S&P 500 for the US side, TA-125 for the Israeli side (yfinance symbols).
 BENCHMARKS = (("SPY", "S&P 500"), ("^TA125.TA", "TA-125"))
+FX_SYMBOL = "ILS=X"  # shekels per dollar
 MAX_ATTEMPTS = 2  # write_digest runs at most twice (one retry after the check)
 
 
@@ -73,9 +74,12 @@ def _benchmark_24h(item: tuple[str, str]) -> dict:
     return {"name": name, "symbol": symbol, "change_pct": pct}
 
 
-def _benchmark_week(item: tuple[str, str]) -> dict:
-    symbol, name = item
-    return {"name": name, "symbol": symbol, "change_pct": fetch_period_change(symbol, 7)}
+def _benchmark_period(days: int):
+    def one(item: tuple[str, str]) -> dict:
+        symbol, name = item
+        return {"name": name, "symbol": symbol, "change_pct": fetch_period_change(symbol, days)}
+
+    return one
 
 
 def _fetch_market_sync(state: DigestState) -> dict:
@@ -84,9 +88,16 @@ def _fetch_market_sync(state: DigestState) -> dict:
     today = date.fromisoformat(state["as_of"])
     out: dict = {"market": _fetch_market(holdings)}
     out["fx_usd_ils"] = usd_ils_rate() if fx_rate_is_live() else None
+    # V35: how the dollar moved against the shekel over the same window, so
+    # the message can say what the move was worth in shekels.
+    out["fx_change_pct"] = (
+        fetch_period_change(FX_SYMBOL, logic.PERIOD_DAYS[kind])
+        if out["fx_usd_ils"]
+        else None
+    )
 
     stocks = [s for s in holdings if not is_crypto(s)]
-    days = logic.PULSE_EVENT_DAYS if kind == "pulse" else logic.BRIEF_EVENT_DAYS
+    days = logic.EVENT_DAYS[kind]
     out["events"] = [
         e for evs in _parallel(lambda s: upcoming_events(s, today, days), stocks) for e in evs
     ]
@@ -96,11 +107,14 @@ def _fetch_market_sync(state: DigestState) -> dict:
         return out
 
     syms = list(holdings)
-    out["benchmarks"] = _parallel(_benchmark_week, list(BENCHMARKS))
-    out["week_changes"] = dict(zip(syms, _parallel(lambda s: fetch_period_change(s, 7), syms)))
+    period = logic.PERIOD_DAYS[kind]
+    out["benchmarks"] = _parallel(_benchmark_period(period), list(BENCHMARKS))
+    out["week_changes"] = dict(
+        zip(syms, _parallel(lambda s: fetch_period_change(s, period), syms))
+    )
     watch = [s for s in (state.get("watchlist") or []) if s not in holdings][:10]
     out["watchlist_changes"] = dict(
-        zip(watch, _parallel(lambda s: fetch_period_change(s, 7), watch))
+        zip(watch, _parallel(lambda s: fetch_period_change(s, period), watch))
     )
     out["sectors"] = {
         s: ("Crypto" if is_crypto(s) else get_sector(s)) for s in syms
@@ -121,7 +135,13 @@ def fetch_market_failed(state: DigestState, error: NodeError) -> Command:
     ends the run, so it routes on explicitly with Command(goto=...)."""
     logger.warning("digest fetch_market failed for %s: %s", state.get("user_id"), error.error)
     return Command(
-        update={"market": {}, "benchmarks": [], "fx_usd_ils": None, "events": []},
+        update={
+            "market": {},
+            "benchmarks": [],
+            "fx_usd_ils": None,
+            "fx_change_pct": None,
+            "events": [],
+        },
         goto="compute_deltas",
     )
 
@@ -136,6 +156,7 @@ def compute_deltas(state: DigestState) -> dict:
         benchmarks=state.get("benchmarks") or [],
         events=state.get("events") or [],
         fx_usd_ils=state.get("fx_usd_ils"),
+        fx_change_pct=state.get("fx_change_pct"),
         as_of=state["as_of"],
     )
     if state["kind"] == "pulse":
@@ -147,6 +168,7 @@ def compute_deltas(state: DigestState) -> dict:
             sectors=state.get("sectors") or {},
             watchlist_changes=state.get("watchlist_changes") or {},
             concentration_pct=state.get("concentration_pct"),
+            kind=state["kind"],
             **common,
         )
     if not facts["total_usd"]:
@@ -201,7 +223,7 @@ def route_to_news(state: DigestState):
 
 
 def _news_sync(task: NewsTask) -> list[dict]:
-    days = 2 if task["kind"] == "pulse" else 7
+    days = {"pulse": 2, "brief": 7, "monthly": 14}.get(task["kind"], 7)
     try:
         items = _tavily_news(task["symbol"], max_results=3, days=days)
     except Exception as exc:  # noqa: BLE001 — no news is fine, the line just goes
@@ -305,6 +327,15 @@ def _kind_instruction(kind: str) -> str:
         return (
             "\n\nThis is the DAILY PULSE: very short. headline at most ~10 words. "
             "Leave week_summary and watch_next null."
+        )
+    if kind == "monthly":
+        return (
+            "\n\nThis is the MONTHLY SUMMARY of the past month: headline plus "
+            "week_summary (2-3 sentences on how the MONTH went for this portfolio, "
+            "best and worst holding, how it compared to the market, and how much "
+            "of the move came from the dollar against the shekel if the facts show "
+            "it) and watch_next (one line on the month ahead, based on the "
+            "upcoming events in the facts if there are any)."
         )
     return (
         "\n\nThis is the WEEKLY BRIEF: headline plus week_summary (2-3 sentences "

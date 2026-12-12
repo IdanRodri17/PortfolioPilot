@@ -8,6 +8,10 @@ Schedule (digest_mode == "pulse_brief"):
     pulse  Tuesday-Saturday mornings, after each US/TASE trading day.
     brief  on DeliveryPreference.brief_weekday (default Sunday) instead of a pulse.
     Monday has neither (Sunday had no trading to report on).
+    monthly (V37) on the 1st of the month, whatever the weekday, instead of
+           that day's pulse or brief.
+
+digest_mode == "monthly" (V37) sends only the monthly summary, on the 1st.
 Both go out at send_time_local in the user's timezone, through the same
 _is_due / last_sent_at idempotency as the other delivery modes.
 """
@@ -31,6 +35,8 @@ from app.delivery.digest_renderers import (
 )
 from app.delivery.snapshots import latest_snapshot, save_snapshot, snapshot_before
 from app.finance.brief import finance_lines_for_user
+from app.finance.gains_tax import tax_lines
+from app.finance.gains_tax_live import gains_tax_for
 from app.observability.tracing import build_run_config
 from app.tools.email_sender import send_email
 from app.tools.telegram_sender import send_telegram_message
@@ -43,8 +49,14 @@ DEFAULT_BRIEF_WEEKDAY = 6  # Sunday
 _DEFAULT_TZ = "Asia/Jerusalem"
 
 
-def digest_kind_for(weekday: int, brief_weekday: int | None) -> str | None:
-    """Which message (if any) a pulse_brief user gets on this local weekday."""
+def digest_kind_for(
+    weekday: int, brief_weekday: int | None, day_of_month: int | None = None
+) -> str | None:
+    """Which message (if any) a pulse_brief user gets on this local day.
+
+    V37: the 1st of the month gets the monthly summary instead."""
+    if day_of_month == 1:
+        return "monthly"
     bw = DEFAULT_BRIEF_WEEKDAY if brief_weekday is None else brief_weekday
     if weekday == bw:
         return "brief"
@@ -71,6 +83,8 @@ def _load_context(user_id: str, kind: str, now: datetime) -> dict:
             tz = ZoneInfo(_DEFAULT_TZ)
         ctx = {
             "holdings": {s: float(q) for s, q in dict(user.portfolio.assets).items()},
+            "cost_basis": dict(user.portfolio.cost_basis or {}),
+            "cost_dates": dict(user.portfolio.cost_dates or {}),
             "watchlist": list(user.watchlist or []),
             "language": user.language or "en",
             "email": user.email,
@@ -88,6 +102,11 @@ def _load_context(user_id: str, kind: str, now: datetime) -> dict:
             ctx["prev_snapshot"] = snapshot_before(
                 db, user_id, now - timedelta(hours=12)
             ) or latest_snapshot(db, user_id)
+        elif kind == "monthly":
+            # About a month ago (27-40 days); otherwise estimated from prices.
+            ctx["week_snapshot"] = snapshot_before(
+                db, user_id, now - timedelta(days=27), not_older_than=now - timedelta(days=40)
+            )
         else:
             # About a week ago; older than 10 days isn't "this week" any more,
             # so the brief then estimates the week from prices instead.
@@ -124,7 +143,7 @@ async def run_digest(
     send=False is a dry run: nothing is sent, no snapshot is saved, nothing is
     stamped. It still calls the LLM and Tavily (news is cached per day).
     """
-    if kind not in ("pulse", "brief"):
+    if kind not in ("pulse", "brief", "monthly"):
         raise ValueError(f"unknown digest kind {kind!r}")
     now = now or datetime.now(timezone.utc)
     ctx = _load_context(user_id, kind, now)
@@ -151,9 +170,30 @@ async def run_digest(
 
     base_url = get_settings().public_app_base_url
     lang = ctx["language"]
-    if kind == "brief":
+    if kind in ("brief", "monthly"):
         # V33: household finance lines (plain Python, never through the LLM).
-        facts["finance_lines"] = finance_lines_for_user(user_id, lang)
+        fx = facts.get("fx") or {}
+        facts["finance_lines"] = finance_lines_for_user(
+            user_id,
+            lang,
+            portfolio_usd=facts.get("total_usd"),
+            usd_ils=fx.get("usd_ils"),
+            include_goals=kind == "monthly",
+        )
+    if kind == "monthly" and fx.get("usd_ils"):
+        # V38: what selling everything would cost in tax (plain Python, no LLM).
+        try:
+            est = await asyncio.to_thread(
+                gains_tax_for,
+                ctx["holdings"],
+                ctx.get("cost_basis") or {},
+                ctx.get("cost_dates") or {},
+                result.get("market") or {},
+                fx["usd_ils"],
+            )
+            facts["tax_lines"] = tax_lines(est, lang)
+        except Exception as exc:  # noqa: BLE001 — never sink the summary over this
+            logger.warning("monthly: tax estimate failed for %s — %s", user_id, exc)
     telegram_html = render_digest_telegram(facts, narrative, base_url, lang=lang)
     out = {
         "kind": kind,
@@ -190,7 +230,7 @@ async def run_digest(
             await asyncio.to_thread(
                 send_email,
                 ctx["email"],
-                digest_subject(kind, lang),
+                digest_subject(kind, lang, facts),
                 render_digest_email(facts, narrative, base_url, lang=lang),
             )
             channels["email"] = "sent"

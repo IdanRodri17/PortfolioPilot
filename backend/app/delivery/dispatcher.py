@@ -53,6 +53,7 @@ from app.delivery.renderers import (
     render_telegram_brief,
 )
 from app.tools.email_sender import send_email
+from app.tools.stock_data import fx_rate_is_live, usd_ils_rate
 from app.tools.telegram_sender import send_telegram_message
 
 logger = logging.getLogger(__name__)
@@ -127,12 +128,15 @@ async def deliver_for_user(
 
     # V31: the daily pulse / weekly brief has its own graph and boundary. A
     # manual run on a day with no scheduled message sends a pulse.
-    if ctx["digest_mode"] == "pulse_brief":
+    if ctx["digest_mode"] in ("pulse_brief", "monthly"):
         try:
-            weekday = datetime.now(ZoneInfo(ctx["timezone"])).weekday()
+            local = datetime.now(ZoneInfo(ctx["timezone"]))
         except Exception:  # noqa: BLE001
-            weekday = datetime.now(timezone.utc).weekday()
-        kind = digest_kind_for(weekday, ctx["brief_weekday"]) or "pulse"
+            local = datetime.now(timezone.utc)
+        if ctx["digest_mode"] == "monthly":
+            kind = "monthly"  # V37: the only message in this mode
+        else:
+            kind = digest_kind_for(local.weekday(), ctx["brief_weekday"], local.day) or "pulse"
         return await run_digest(
             user_id,
             kind,
@@ -260,6 +264,13 @@ async def _deliver_change_digest(user_id: str, ctx: dict) -> dict:
         market=market,
         prev_snapshot=ctx["prev_snapshot"],
     )
+    # V35: a shekel figure next to the dollar total, when the rate is live.
+    try:
+        rate = await asyncio.to_thread(usd_ils_rate)
+        if fx_rate_is_live() and digest["total_usd"]:
+            digest["total_ils"] = round(digest["total_usd"] * rate, 0)
+    except Exception:  # noqa: BLE001 — a missing ₪ line must not stop the send
+        pass
     # V28: this digest becomes the next one's baseline. Before V28 the baseline
     # stayed on the last full report, so a week of daily digests kept reporting
     # the whole week's change every day.
@@ -339,7 +350,13 @@ def _is_due(pref: DeliveryPreference, now: datetime) -> bool:
 
     # V31: pulse_brief ignores `cadence`: pulse Tue-Sat, brief on brief_weekday.
     if (pref.digest_mode or "full") == "pulse_brief":
-        if digest_kind_for(now_local.weekday(), pref.brief_weekday) is None:
+        if digest_kind_for(now_local.weekday(), pref.brief_weekday, now_local.day) is None:
+            return False
+        return last is None or last < scheduled
+
+    # V37: "monthly" sends only the monthly summary, on the 1st.
+    if pref.digest_mode == "monthly":
+        if now_local.day != 1:
             return False
         return last is None or last < scheduled
 

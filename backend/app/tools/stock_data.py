@@ -322,13 +322,30 @@ def lookup_symbol(symbol: str) -> dict | None:
     return _lookup_symbol_cached(symbol)
 
 
+# V35: what get_sector returns for an ETF or a mutual fund. A fund holds a
+# basket, so it has no single sector, and 100% in one S&P 500 fund is not
+# the concentration risk that 100% in one stock is.
+FUND_SECTOR = "Funds"
+
+
+def is_tase_fund_number(symbol: str) -> bool:
+    """An Israeli mutual fund by its fund number, e.g. "5124573.TA"."""
+    s = symbol.strip().upper()
+    return s.endswith(".TA") and s[:-3].isdigit()
+
+
 @lru_cache(maxsize=512)
 def _get_sector_cached(symbol: str) -> str:
     """Cached inner sector lookup; `symbol` must already be normalized."""
+    if is_tase_fund_number(symbol):
+        return FUND_SECTOR
     try:
-        sector = yf.Ticker(symbol).info.get("sector")
+        info = yf.Ticker(symbol).info
     except Exception:  # network, rate-limit, or partial/empty .info dict
         return "Uncategorized"
+    sector = info.get("sector")
+    if not sector and str(info.get("quoteType", "")).upper() in ("ETF", "MUTUALFUND"):
+        return FUND_SECTOR
     return sector or "Uncategorized"
 
 
@@ -412,8 +429,10 @@ def fetch_period_change(symbol: str, days: int = 7) -> float | None:
     an index like ^TA125.TA works as is. Never raises: any failure is None and
     the brief just leaves that line out.
     """
+    # V37: the monthly summary needs 30 days, which "1mo" doesn't always cover.
+    period = "1mo" if days <= 20 else "3mo"
     try:
-        hist = yf.Ticker(_history_symbol(symbol)).history(period="1mo")
+        hist = yf.Ticker(_history_symbol(symbol)).history(period=period)
     except Exception:  # noqa: BLE001 — network, rate limit, unknown ticker
         return None
     if hist is None or hist.empty or "Close" not in hist:

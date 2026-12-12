@@ -327,6 +327,16 @@ A lighter schedule than a full report every day: a short **pulse** after each US
 | Content | Value in $ and ₪, S&P 500 / TA-125, up to 3 movers (±2%) with a "why" from the news, earnings or ex-dividend dates in the next 2 days | Best and worst holding, up to 3 explained moves, sectors, concentration over your limit, watchlist moves, next week's events, a short summary |
 | Language | Your report language (`he` by default) | Same |
 
+**Layout (V35).** Both channels show the value, the change, a few context lines and then named sections (what moved, mix, household money, coming up). In Hebrew the shekel figure leads and the message says how much of the move was the dollar: the shekel change is `(1 + usd%) * (1 + usd/ils%) - 1`, using the USD/ILS move over the same window (`ILS=X`). ETFs and mutual funds (yfinance `quoteType`, or an Israeli fund number such as `5124573.TA`) are treated as baskets: no sector line, no concentration warning, and no best/worst line for a one-fund portfolio. The email subject carries the move and the value.
+
+**All of the household's money (V36).** `/finance` opens with one total: each linked login's portfolio (latest snapshot, converted at the live USD/ILS rate) plus every savings account (the V34 estimate when there is one). It is split into *available today* (the portfolio, study funds past six years, investment provident funds) and *locked* (pension, provident, managers' insurance, younger study funds). A joint portfolio entered by both partners counts once. One point per household per day is kept in `networth_points`, so the page and the Sunday brief show the change over about a month (`GET /api/finance/networth`). No point is stored on a day without a live dollar rate.
+
+**Monthly summary (V37).** On the 1st of each month the pulse/brief schedule sends a monthly summary instead of that day's message: the same layout as the weekly brief over 30 days (portfolio move in shekels and dollars, the dollar's share, best and worst holding, the market), then the household's total money and its change over the month, and the month ahead. `digest_mode = "monthly"` sends only this message. Preview it from Settings, or `python -m app.delivery.digest_cli --kind monthly`.
+
+**Tax if you sold today (V38).** `/portfolio` takes an optional buy date per holding and has an "Estimate the tax" card (`GET /api/portfolio/{user_id}/tax-estimate`); the monthly summary carries the same line. It is a planning estimate under simplified Israeli rules (`app/finance/gains_tax.py`): 25% on the net gain, losses offsetting gains; dollar assets use the dollar gain at today's rate, capped at the shekel gain when the buy date (and so the buy-day rate) is known; shekel assets use the nominal gain, an upper bound because the inflation deduction isn't applied. Surtax is not included.
+
+**Savings goals (V39).** `/finance` has a goals section (`/api/finance/goals`, CRUD). A goal has a target in shekels, an optional date, and the parts of the household's money that count toward it (portfolio, liquid hishtalmut and investment gemel by default). The page and the monthly summary show progress, the monthly deposit needed to reach the target on time at the expected yearly return (4% by default), or the estimated month it will be reached. With a planned monthly deposit and a deposit day, the daily reminder job sends one nudge per month when, a few days after that day, snapshots show less than 90% of the plan went into the portfolio (`app/finance/goals.py`, `goals_store.py`). Deposits are read from portfolio snapshots, so a buy shows only after the next report or digest.
+
 Turn it on in **Settings → What to send → Daily pulse + weekly brief** (the in-process scheduler picks it up; the frequency setting is ignored in this mode). The same panel has preview buttons.
 
 To build one right now from the backend container:
@@ -498,8 +508,9 @@ python -m app.finance.fund_returns fund gemel 1360   # last 13 months of one fun
 python -m app.finance.fund_returns search gemel ילין # find a fund number by name
 ```
 
-The Gemel-Net resource id is built in; Pension-Net and Bituach-Net are found
-by searching the catalogue. If the search picks the wrong dataset, set
+The "2024 to today" resources of all three datasets are built in (each dataset
+also has 1999-2022 and 2023 resources). If they move, the catalogue is searched
+for the current one; to pin one yourself, set
 `PENSIONNET_RESOURCE_ID` / `BITUACHNET_RESOURCE_ID` (or `GEMELNET_RESOURCE_ID`)
 in `backend/.env`. `FUND_RETURNS_ENABLED=false` turns the feature off.
 

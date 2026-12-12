@@ -192,6 +192,81 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const getHousehold = () => call<Household>("/household");
 
+/** V36: all of the household's money (portfolio + savings), in shekels. */
+export type NetWorthPart =
+  | "portfolio"
+  | "pension"
+  | "hishtalmut_liquid"
+  | "hishtalmut_locked"
+  | "gemel"
+  | "gemel_invest"
+  | "managers_insurance"
+  | "other";
+
+export interface NetWorth {
+  as_of: string;
+  total_ils: number;
+  liquid_ils: number;
+  locked_ils: number;
+  portfolio_ils: number;
+  savings_ils: number;
+  parts: Record<NetWorthPart, number>;
+  usd_ils: number | null;
+  portfolio_missing_fx: boolean;
+  portfolio_as_of: string | null;
+  savings_as_of: string | null;
+  portfolios: { owners: string[]; total_usd: number; as_of: string | null; live: boolean }[];
+}
+
+export interface NetWorthResponse {
+  networth: NetWorth;
+  change: { since: string; change_ils: number; change_pct: number } | null;
+  history: { as_of: string; total_ils: number; liquid_ils: number }[];
+}
+
+export const getNetWorth = () => call<NetWorthResponse>("/networth");
+
+/** V39: savings goals with progress, the monthly deposit needed and deposits seen. */
+export type GoalPart = NetWorthPart;
+
+export interface GoalInput {
+  name: string;
+  target_ils: number;
+  target_date?: string | null;
+  counts: GoalPart[];
+  monthly_deposit_ils?: number | null;
+  deposit_day?: number | null;
+  expected_return_pct?: number;
+}
+
+export interface GoalProgress {
+  current_ils: number;
+  pct: number;
+  remaining_ils: number;
+  reached: boolean;
+  months_left: number | null;
+  required_monthly_ils: number | null;
+  projected_ils: number | null;
+  on_track: boolean | null;
+  eta: string | null;
+}
+
+export interface Goal extends GoalInput {
+  id: number;
+  progress: GoalProgress;
+  deposited_ils: number | null;
+}
+
+export const getGoals = () => call<Goal[]>("/goals");
+
+export const addGoal = (g: GoalInput) =>
+  call<{ id: number }>("/goals", { method: "POST", body: JSON.stringify(g) });
+
+export const updateGoal = (id: number, g: GoalInput) =>
+  call<{ id: number }>(`/goals/${id}`, { method: "PUT", body: JSON.stringify(g) });
+
+export const deleteGoal = (id: number) => call<void>(`/goals/${id}`, { method: "DELETE" });
+
 export const addMember = (display_name: string) =>
   call<FinanceMember>("/members", {
     method: "POST",

@@ -20,13 +20,17 @@ import Link from "next/link";
 import { useUserId } from "@/lib/useUserId";
 import {
   addAccount,
+  addGoal,
   addMember,
   commitImport,
   deleteAccount,
+  deleteGoal,
   deleteMember,
   deletePolicy,
   downloadTemplate,
+  getGoals,
   getHousehold,
+  getNetWorth,
   inviteMember,
   joinHousehold,
   leaveHousehold,
@@ -36,13 +40,18 @@ import {
   searchFunds,
   sendRemindersNow,
   setAccountFund,
+  updateGoal,
 } from "@/lib/financeApi";
 import type {
   FinanceMember,
   FundSearchHit,
+  Goal,
+  GoalInput,
   Household,
   ImportPreview,
   InsurancePolicy,
+  NetWorthPart,
+  NetWorthResponse,
   RefundStatus,
   SavingsAccount,
   SavingsKind,
@@ -173,6 +182,8 @@ export default function FinancePage() {
           <p className="text-sm text-muted">טוען…</p>
         ) : (
           <>
+            <NetWorthCard reloadKey={h} />
+            <Goals reloadKey={h} run={run} />
             <Totals h={h} memberFilter={memberFilter} setMemberFilter={setMemberFilter} />
             <Reminders h={h} memberName={memberName} run={run} />
             <Flags h={h} memberName={memberName} />
@@ -199,6 +210,312 @@ export default function FinancePage() {
 }
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
+
+// ─── all of the household's money (V36) ─────────────────────────────────────
+
+const PART_LABELS: Record<NetWorthPart, string> = {
+  portfolio: "תיק ההשקעות",
+  pension: "פנסיה",
+  hishtalmut_liquid: "השתלמות נזילה",
+  hishtalmut_locked: "השתלמות (עוד לא נזילה)",
+  gemel: "קופת גמל",
+  gemel_invest: "גמל להשקעה",
+  managers_insurance: "ביטוח מנהלים",
+  other: "אחר",
+};
+const LIQUID: NetWorthPart[] = ["portfolio", "hishtalmut_liquid", "gemel_invest"];
+
+function NetWorthCard({ reloadKey }: { reloadKey: unknown }) {
+  const [data, setData] = useState<NetWorthResponse | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    getNetWorth()
+      .then((x) => {
+        if (!cancelled) setData(x);
+      })
+      .catch((e) => {
+        if (!cancelled) setErr(e instanceof Error ? e.message : String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+  if (err) return null;
+  if (!data) return null;
+  const n = data.networth;
+  if (!n.total_ils) return null;
+  const parts = (Object.entries(n.parts) as [NetWorthPart, number][]).filter(([, v]) => v > 0);
+  const liquidParts = parts.filter(([k]) => LIQUID.includes(k));
+  const lockedParts = parts.filter(([k]) => !LIQUID.includes(k));
+  const stale = n.portfolios.find((p) => p.as_of && !p.live);
+  return (
+    <section className={SECTION}>
+      <h2 className={H2}>כל הכסף של הבית</h2>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Stat label="סך הכל" value={nis(n.total_ils)} />
+        <Stat label="זמין היום" value={nis(n.liquid_ils)} />
+        <Stat label="נעול (פנסיה וכו׳)" value={nis(n.locked_ils)} />
+        <Stat
+          label={data.change ? `שינוי מאז ${d(data.change.since)}` : "שינוי בחודש"}
+          value={data.change ? signedNis(data.change.change_ils) : "—"}
+          tone={data.change ? (data.change.change_ils >= 0 ? "pos" : "neg") : undefined}
+        />
+      </div>
+      {n.total_ils > 0 && (
+        <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-inset" aria-hidden>
+          <div className="bg-forest" style={{ width: `${(n.liquid_ils / n.total_ils) * 100}%` }} />
+        </div>
+      )}
+      <div className="mt-4 grid gap-2 text-sm text-muted sm:grid-cols-2">
+        <div>
+          <div className="mb-1 text-xs text-faint">זמין</div>
+          {liquidParts.length === 0 ? "—" : liquidParts.map(([k, v]) => (
+            <div key={k}>
+              {PART_LABELS[k]}: <span className="text-ink">{nis(v)}</span>
+            </div>
+          ))}
+        </div>
+        <div>
+          <div className="mb-1 text-xs text-faint">נעול</div>
+          {lockedParts.length === 0 ? "—" : lockedParts.map(([k, v]) => (
+            <div key={k}>
+              {PART_LABELS[k]}: <span className="text-ink">{nis(v)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="mt-3 text-xs text-faint">
+        {n.portfolio_missing_fx && "התיק לא נכלל כי שער הדולר לא זמין כרגע. "}
+        {stale && `שווי התיק לפי הדוח האחרון מ-${d(stale.as_of)}. `}
+        {n.portfolios.some((p) => p.owners.length > 1) && "תיק משותף נספר פעם אחת. "}
+        {!data.change && "השינוי החודשי יופיע אחרי חודש של נתונים."}
+      </p>
+    </section>
+  );
+}
+
+// ─── savings goals (V39) ───────────────────────────────────────────────────
+
+const GOAL_PARTS: NetWorthPart[] = [
+  "portfolio",
+  "hishtalmut_liquid",
+  "gemel_invest",
+  "hishtalmut_locked",
+  "gemel",
+  "pension",
+  "managers_insurance",
+  "other",
+];
+const DEFAULT_COUNTS: NetWorthPart[] = ["portfolio", "hishtalmut_liquid", "gemel_invest"];
+
+function Goals({ reloadKey, run }: { reloadKey: unknown; run: Run }) {
+  const [goals, setGoals] = useState<Goal[] | null>(null);
+  const [editing, setEditing] = useState<Goal | "new" | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    getGoals()
+      .then((x) => {
+        if (!cancelled) setGoals(x);
+      })
+      .catch(() => {
+        if (!cancelled) setGoals([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey, tick]);
+  const reload = () => setTick((t) => t + 1);
+  if (goals === null) return null;
+  return (
+    <section className={SECTION}>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className={H2 + " mb-0"}>יעדי חיסכון</h2>
+        {editing === null && (
+          <button className={BTN} onClick={() => setEditing("new")}>
+            יעד חדש
+          </button>
+        )}
+      </div>
+      {goals.length === 0 && editing === null && (
+        <p className="text-sm text-muted">
+          עוד אין יעדים. אפשר להגדיר למשל &quot;דירה&quot; או &quot;קרן חירום&quot;, ואני אראה כמה כבר יש, כמה צריך להפקיד בחודש
+          ואזכיר אם הפקדה לא הגיעה.
+        </p>
+      )}
+      <div className="space-y-4">
+        {goals.map((g) =>
+          editing !== "new" && editing?.id === g.id ? (
+            <GoalForm
+              key={g.id}
+              initial={g}
+              onCancel={() => setEditing(null)}
+              onSave={(body) =>
+                run(() => updateGoal(g.id, body), "היעד עודכן").then(() => {
+                  setEditing(null);
+                  reload();
+                })
+              }
+            />
+          ) : (
+            <GoalRow
+              key={g.id}
+              g={g}
+              onEdit={() => setEditing(g)}
+              onDelete={() =>
+                run(() => deleteGoal(g.id), "היעד נמחק").then(reload)
+              }
+            />
+          ),
+        )}
+        {editing === "new" && (
+          <GoalForm
+            onCancel={() => setEditing(null)}
+            onSave={(body) =>
+              run(() => addGoal(body), "היעד נשמר").then(() => {
+                setEditing(null);
+                reload();
+              })
+            }
+          />
+        )}
+      </div>
+    </section>
+  );
+}
+
+function GoalRow({ g, onEdit, onDelete }: { g: Goal; onEdit: () => void; onDelete: () => void }) {
+  const p = g.progress;
+  const width = Math.max(0, Math.min(100, p.pct));
+  return (
+    <div className="rounded-[3px] border border-line p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="font-medium text-ink">{g.name}</div>
+        <div className="text-sm text-muted">
+          {nis(p.current_ils)} מתוך {nis(g.target_ils)}
+          {g.target_date && ` · עד ${mmyyyy(g.target_date)}`}
+        </div>
+      </div>
+      <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-inset" aria-hidden>
+        <div className={p.reached ? "bg-forest" : "bg-ink/60"} style={{ width: `${width}%` }} />
+      </div>
+      <div className="mt-2 space-y-1 text-sm text-muted">
+        {p.reached ? (
+          <p className="text-forest">הגעתם ליעד.</p>
+        ) : (
+          <>
+            <p>
+              {p.pct.toFixed(1)}% · חסרים {nis(p.remaining_ils)}
+            </p>
+            {p.required_monthly_ils != null && (
+              <p>
+                כדי להגיע בזמן צריך {nis(p.required_monthly_ils)} בחודש
+                {g.monthly_deposit_ils ? ` (מתוכנן ${nis(g.monthly_deposit_ils)})` : ""}.
+                {p.on_track === true && <span className="text-forest"> בקצב הזה תגיעו.</span>}
+                {p.on_track === false && <span className="text-terracotta"> בקצב הזה לא תגיעו בזמן.</span>}
+              </p>
+            )}
+            {!g.target_date && p.eta && <p>בקצב הנוכחי תגיעו בערך ב-{mmyyyy(p.eta)}.</p>}
+            {g.deposited_ils != null && g.monthly_deposit_ils ? (
+              <p>
+                נכנסו לתיק החודש כ-{nis(g.deposited_ils)} מתוך {nis(g.monthly_deposit_ils)}.
+              </p>
+            ) : null}
+          </>
+        )}
+      </div>
+      <div className="mt-2 flex gap-2">
+        <button className={BTN} onClick={onEdit}>
+          עריכה
+        </button>
+        <DeleteButton onConfirm={onDelete} />
+      </div>
+    </div>
+  );
+}
+
+function GoalForm({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial?: Goal;
+  onSave: (g: GoalInput) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [target, setTarget] = useState(initial ? String(initial.target_ils) : "");
+  const [date, setDate] = useState(initial?.target_date ?? "");
+  const [counts, setCounts] = useState<NetWorthPart[]>(initial?.counts ?? DEFAULT_COUNTS);
+  const [deposit, setDeposit] = useState(initial?.monthly_deposit_ils ? String(initial.monthly_deposit_ils) : "");
+  const [day, setDay] = useState(initial?.deposit_day ? String(initial.deposit_day) : "");
+  const [ret, setRet] = useState(String(initial?.expected_return_pct ?? 4));
+  const valid = name.trim() !== "" && Number(target) > 0 && counts.length > 0;
+  const toggle = (k: NetWorthPart) =>
+    setCounts((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
+  return (
+    <div className="space-y-3 rounded-[3px] border border-line bg-inset/40 p-3">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="שם היעד">
+          <input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} placeholder="דירה" />
+        </Field>
+        <Field label="סכום יעד (₪)">
+          <input className={INPUT} type="number" min={1} value={target} onChange={(e) => setTarget(e.target.value)} />
+        </Field>
+        <Field label="עד תאריך (לא חובה)">
+          <input className={INPUT} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Field label="הפקדה חודשית מתוכננת (₪)">
+          <input className={INPUT} type="number" min={0} value={deposit} onChange={(e) => setDeposit(e.target.value)} />
+        </Field>
+        <Field label="יום ההפקדה בחודש (1–28)">
+          <input className={INPUT} type="number" min={1} max={28} value={day} onChange={(e) => setDay(e.target.value)} />
+        </Field>
+        <Field label="תשואה שנתית משוערת (%)">
+          <input className={INPUT} type="number" step="0.5" value={ret} onChange={(e) => setRet(e.target.value)} />
+        </Field>
+      </div>
+      <div>
+        <div className="mb-1 text-xs text-faint">מה נספר ליעד</div>
+        <div className="flex flex-wrap gap-2">
+          {GOAL_PARTS.map((k) => (
+            <label key={k} className="flex items-center gap-1 text-sm text-muted">
+              <input type="checkbox" checked={counts.includes(k)} onChange={() => toggle(k)} />
+              {PART_LABELS[k]}
+            </label>
+          ))}
+        </div>
+      </div>
+      <p className="text-xs text-faint">
+        אם תגדירו יום הפקדה, אזכיר כמה ימים אחריו אם לא ראיתי שהכסף נכנס לתיק. ההפקדה מזוהה לפי הדוחות, אז קנייה מופיעה
+        רק אחרי הדוח הבא.
+      </p>
+      <div className="flex gap-2">
+        <button
+          className={BTN_PRIMARY}
+          disabled={!valid}
+          onClick={() =>
+            onSave({
+              name: name.trim(),
+              target_ils: Number(target),
+              target_date: date || null,
+              counts,
+              monthly_deposit_ils: deposit ? Number(deposit) : null,
+              deposit_day: day ? Number(day) : null,
+              expected_return_pct: ret === "" ? 4 : Number(ret),
+            })
+          }
+        >
+          שמירה
+        </button>
+        <button className={BTN} onClick={onCancel}>
+          ביטול
+        </button>
+      </div>
+    </div>
+  );
+}
 
 // ─── totals ────────────────────────────────────────────────────────────────
 

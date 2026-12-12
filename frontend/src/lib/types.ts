@@ -27,6 +27,7 @@ export interface PortfolioRequest {
   user_id: string;
   assets: Record<string, number>; // symbol -> quantity
   cost_basis?: Record<string, number>; // symbol -> buy price (native currency), optional (V20)
+  cost_dates?: Record<string, string>; // symbol -> buy date "YYYY-MM-DD", optional (V38)
   risk_profile: RiskProfile;
 }
 
@@ -34,6 +35,7 @@ export interface PortfolioResponse {
   user_id: string;
   assets: Record<string, number>;
   cost_basis?: Record<string, number>; // symbol -> buy price (V20); may be absent on old rows
+  cost_dates?: Record<string, string>; // symbol -> buy date (V38)
   risk_profile: RiskProfile;
   updated_at: string; // ISO-8601 timestamp from the server
 }
@@ -301,8 +303,9 @@ export interface MemorySavedData {
 export type Cadence = "daily" | "every_n_days" | "weekly";
 // V23: what a scheduled send contains. V31 adds "pulse_brief": a short daily
 // pulse (Tue–Sat) plus a weekly brief on brief_weekday.
-export type DigestMode = "full" | "changes_only" | "pulse_brief";
-export type PulseBriefKind = "pulse" | "brief";
+// V37 adds "monthly": only the monthly summary, on the 1st of the month.
+export type DigestMode = "full" | "changes_only" | "pulse_brief" | "monthly";
+export type PulseBriefKind = "pulse" | "brief" | "monthly";
 
 // V31: GET /api/digests/{kind}/preview/{user_id}. `text` is the Telegram
 // message as plain text; nothing is sent.
@@ -400,4 +403,36 @@ export interface AlertPreview {
   evaluated_symbols?: string[];
   alerts_enabled?: boolean;
   skipped?: string;
+}
+
+// V38: GET /api/portfolio/{user_id}/tax-estimate — capital-gains tax if the
+// whole portfolio were sold today. An estimate for planning (see backend
+// app/finance/gains_tax.py for the rules it uses).
+export interface TaxEstimateRow {
+  symbol: string;
+  method: "usd" | "ils";
+  value_ils: number;
+  cost_ils: number;
+  gain_usd?: number;
+  nominal_gain_ils: number | null;
+  taxable_ils: number;
+  upper_bound: boolean;
+  capped_by_shekel?: boolean;
+  buy_date: string | null;
+}
+
+export interface TaxEstimate {
+  rate: number;
+  usd_ils: number;
+  rows: TaxEstimateRow[];
+  gains_ils: number;
+  losses_ils: number;
+  net_gain_ils: number;
+  tax_ils: number;
+  value_ils: number;
+  after_tax_ils: number;
+  carry_loss_ils: number;
+  missing_cost: string[];
+  missing_date: string[];
+  any_upper_bound: boolean;
 }
