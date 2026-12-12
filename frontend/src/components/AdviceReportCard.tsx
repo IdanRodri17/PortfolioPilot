@@ -37,8 +37,10 @@ const ACTION_LABEL: Record<GradedCall["action"], string> = {
 };
 
 export function AdviceReportCard({ review }: { review: AdviceReview }) {
-  // Nothing to grade (first report, or the prior report made no calls).
-  if (review.calls.length === 0) return null;
+  // Only buy/sell calls are worth grading: a "hold" on a single index fund
+  // tells the reader nothing (V41). Nothing left means no card.
+  const calls = review.calls.filter((c) => c.action !== "hold");
+  if (calls.length === 0) return null;
 
   return (
     <section className="rounded-[4px] border border-line bg-card p-5">
@@ -53,7 +55,7 @@ export function AdviceReportCard({ review }: { review: AdviceReview }) {
         performance guarantee.
       </p>
       <div className="space-y-2">
-        {review.calls.map((call) => {
+        {calls.map((call) => {
           const meta = GRADE_META[call.grade];
           const move = call.pct_move_since;
           const up = (move ?? 0) >= 0;

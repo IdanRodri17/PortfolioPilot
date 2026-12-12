@@ -97,14 +97,6 @@ export interface ImportPreview {
   parse_error?: string | null; // set only when the whole parse failed
 }
 
-// Trending / popular stocks for the discovery card (V22). Public market data.
-export interface TrendingStock {
-  symbol: string;
-  name: string;
-  price: number;
-  change_24h_percent: number;
-}
-
 // ─── Report domain (mirrors schemas/report.py) ───
 
 export type Sentiment = "Positive" | "Neutral" | "Negative";
@@ -314,28 +306,6 @@ export interface PulseBriefPreview {
   text: string;
   guardrail_problems: string[];
   llm_error: string | null;
-}
-
-// V23: the lightweight what-changed digest (deltas vs the last report).
-export interface DigestMover {
-  symbol: string;
-  change_24h_percent: number;
-  value_usd: number;
-}
-export interface ChangeDigest {
-  prev_date: string | null;
-  total_usd: number;
-  value_delta_usd: number | null;
-  value_delta_pct: number | null;
-  movers: DigestMover[];
-  top_now: { symbol: string; pct: number } | null;
-  top_prev: { symbol: string; pct: number } | null;
-  notable: boolean;
-}
-export interface DigestPreview {
-  available: boolean;
-  reason?: string;
-  digest?: ChangeDigest;
 }
 
 // The stored preference, as returned inside the GET view and by PUT.

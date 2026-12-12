@@ -24,8 +24,6 @@ import type {
   DeliveryPreference,
   DeliveryPreferenceInput,
   AlertPreview,
-  TrendingStock,
-  DigestPreview,
   PulseBriefKind,
   PulseBriefPreview,
   WatchlistView,
@@ -215,14 +213,6 @@ export async function parsePortfolioImport(
   return res.json();
 }
 
-// Public popular/trending stocks for the dashboard discovery card (V22). No auth.
-export async function getTrending(limit = 10): Promise<TrendingStock[]> {
-  const res = await fetch(`${API_BASE}/api/trending?limit=${limit}`);
-  if (!res.ok) throw new Error(`getTrending failed: HTTP ${res.status}`);
-  const data = await res.json();
-  return (data.stocks ?? []) as TrendingStock[];
-}
-
 export async function getReportSeries(
   userId: string,
 ): Promise<ReportSeriesPoint[]> {
@@ -322,16 +312,6 @@ export async function previewAlerts(userId: string): Promise<AlertPreview> {
     headers: await authHeaders(),
   });
   if (!res.ok) throw new Error(`Failed to preview alerts (${res.status})`);
-  return res.json();
-}
-
-// Dry-run the "what changed" digest (V23): GET /api/digest/preview/{user_id}.
-// Returns what the next changes-only send would contain (needs a prior report).
-export async function previewDigest(userId: string): Promise<DigestPreview> {
-  const res = await fetch(`${API_BASE}/api/digest/preview/${userId}`, {
-    headers: await authHeaders(),
-  });
-  if (!res.ok) throw new Error(`Failed to preview digest (${res.status})`);
   return res.json();
 }
 

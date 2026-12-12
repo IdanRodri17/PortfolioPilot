@@ -26,7 +26,6 @@ import {
   getTelegramLinkCode,
   setReportLanguage,
   previewAlerts,
-  previewDigest,
   previewPulseBrief,
   authHeaders,
 } from "@/lib/api";
@@ -37,13 +36,13 @@ import type {
   DeliveryPreferencesView,
   DeliveryPreferenceInput,
   AlertPreview,
-  DigestPreview,
   PulseBriefKind,
   PulseBriefPreview,
   Cadence,
 } from "@/lib/types";
 
 import { useUserId } from "@/lib/useUserId";
+import { AppNav } from "@/components/AppNav";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -77,7 +76,7 @@ function defaultForm(): DeliveryPreferenceInput {
     send_time_local: "08:00",
     timezone: "Asia/Jerusalem",
     enabled: true,
-    digest_mode: "full",
+    digest_mode: "pulse_brief",
     brief_weekday: 6,
     alerts_enabled: false,
     alert_price_move_pct: null,
@@ -131,8 +130,6 @@ export default function SettingsPage() {
   const [runningNow, setRunningNow] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [preview, setPreview] = useState<AlertPreview | null>(null);
-  const [previewingDigest, setPreviewingDigest] = useState(false);
-  const [digestPreview, setDigestPreview] = useState<DigestPreview | null>(null);
   const [pulsePreviewing, setPulsePreviewing] = useState<PulseBriefKind | null>(null);
   const [pulsePreview, setPulsePreview] = useState<
     PulseBriefPreview | { error: string } | null
@@ -183,18 +180,6 @@ export default function SettingsPage() {
       setPreview({ alerts: [], skipped: errMsg(e) });
     } finally {
       setPreviewing(false);
-    }
-  }
-
-  async function handlePreviewDigest() {
-    setPreviewingDigest(true);
-    setDigestPreview(null);
-    try {
-      setDigestPreview(await previewDigest(userId!));
-    } catch (e) {
-      setDigestPreview({ available: false, reason: errMsg(e) });
-    } finally {
-      setPreviewingDigest(false);
     }
   }
 
@@ -312,17 +297,15 @@ export default function SettingsPage() {
 
         {/* Header */}
         <div className="mb-8">
-          <Link
-            href="/"
-            className="text-xs text-label hover:text-ink transition-colors"
-          >
-            ← Dashboard
-          </Link>
+          <AppNav />
           <h1 className="mt-3 font-serif font-medium tracking-[-0.02em] text-3xl sm:text-4xl">
             Delivery settings
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Configure how and when PortfolioPilot sends your daily report.
+            Configure how and when PortfolioPilot sends your daily report.{" "}
+            <Link href="/memory" className="text-forest hover:text-forest-deep">
+              What PortfolioPilot remembers
+            </Link>
           </p>
         </div>
 
@@ -634,19 +617,16 @@ export default function SettingsPage() {
               <p className="mb-4 text-xs text-faint">
                 Choose what each scheduled message contains.
               </p>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {(form.digest_mode === "full" || form.digest_mode === "changes_only") && (
+                <p className="mb-3 rounded-[3px] bg-wash-neg px-3 py-2 text-xs text-terracotta">
+                  You&apos;re on an older mode (
+                  {form.digest_mode === "full" ? "full report" : "what's changed"}) that
+                  is no longer offered. Pick one below and save.
+                </p>
+              )}
+              <div className="grid gap-2 sm:grid-cols-2">
                 {(
                   [
-                    {
-                      v: "full",
-                      t: "Full report",
-                      d: "The complete AI analysis every time.",
-                    },
-                    {
-                      v: "changes_only",
-                      t: "What's changed",
-                      d: "A lightweight digest of what moved since your last report.",
-                    },
                     {
                       v: "pulse_brief",
                       t: "Daily pulse + weekly brief",
@@ -663,7 +643,6 @@ export default function SettingsPage() {
                     key={opt.v}
                     onClick={() => {
                       patch("digest_mode", opt.v);
-                      setDigestPreview(null);
                       setPulsePreview(null);
                     }}
                     className={`rounded-[4px] border p-3 text-left transition-colors ${
@@ -758,62 +737,6 @@ export default function SettingsPage() {
                         {pulsePreview.text}
                       </pre>
                     ))}
-                </div>
-              )}
-
-              {form.digest_mode === "changes_only" && (
-                <div className="mt-4 border-t border-line pt-4">
-                  <button
-                    onClick={handlePreviewDigest}
-                    disabled={previewingDigest}
-                    className="rounded-[2px] border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
-                  >
-                    {previewingDigest ? "Checking…" : "Preview what's changed"}
-                  </button>
-                  {digestPreview && (
-                    <div className="mt-3 text-sm">
-                      {!digestPreview.available || !digestPreview.digest ? (
-                        <p className="text-faint">
-                          {digestPreview.reason ?? "Nothing to preview yet."}
-                        </p>
-                      ) : (
-                        <div className="space-y-1.5 rounded-[4px] bg-inset p-3">
-                          {digestPreview.digest.value_delta_pct != null && (
-                            <p
-                              className={
-                                (digestPreview.digest.value_delta_usd ?? 0) >= 0
-                                  ? "text-forest"
-                                  : "text-terracotta"
-                              }
-                            >
-                              {(digestPreview.digest.value_delta_usd ?? 0) >= 0
-                                ? "▲"
-                                : "▼"}{" "}
-                              {digestPreview.digest.value_delta_pct.toFixed(2)}% since{" "}
-                              {digestPreview.digest.prev_date}
-                            </p>
-                          )}
-                          {digestPreview.digest.movers.length > 0 && (
-                            <p className="font-mono text-xs text-muted">
-                              Movers:{" "}
-                              {digestPreview.digest.movers
-                                .slice(0, 3)
-                                .map(
-                                  (m) =>
-                                    `${m.symbol} ${m.change_24h_percent.toFixed(1)}%`,
-                                )
-                                .join(" · ")}
-                            </p>
-                          )}
-                          {!digestPreview.digest.notable && (
-                            <p className="text-xs italic text-faint">
-                              A quiet day — nothing major moved.
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
                 </div>
               )}
             </section>
