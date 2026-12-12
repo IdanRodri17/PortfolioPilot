@@ -55,6 +55,7 @@ def collect_reminders(db, owner: str, h: dict, today) -> list[dict]:
     reminders += _deposit_reminders(db, owner, h, today)  # V43
     reminders += _fee_reminders(db, owner, h, today)  # V44
     reminders += _job_refund_reminders(db, owner, h, today)  # V45
+    reminders += _cash_reminders(db, owner, h, today)  # V46
     return reminders
 
 
@@ -203,6 +204,20 @@ def _job_refund_reminders(db, owner: str, h: dict, today) -> list[dict]:
     except Exception:  # noqa: BLE001 — the other reminders still go out
         db.rollback()
         logger.exception("job refund reminders failed for %s", owner)
+        return []
+
+
+def _cash_reminders(db, owner: str, h: dict, today) -> list[dict]:
+    """V46: money above the household's buffer sitting in the current account."""
+    from app.api.cash import load
+    from app.finance import idle_cash
+
+    try:
+        mid = h["members"][0]["id"] if h["members"] else None
+        return idle_cash.reminders(idle_cash.check(load(db, owner), today), mid, today)
+    except Exception:  # noqa: BLE001 — the other reminders still go out
+        db.rollback()
+        logger.exception("cash reminders failed for %s", owner)
         return []
 
 
