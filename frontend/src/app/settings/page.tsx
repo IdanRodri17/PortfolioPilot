@@ -634,7 +634,7 @@ export default function SettingsPage() {
               <p className="mb-4 text-xs text-faint">
                 Choose what each scheduled message contains.
               </p>
-              <div className="grid gap-2 sm:grid-cols-3">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 {(
                   [
                     {
@@ -650,7 +650,12 @@ export default function SettingsPage() {
                     {
                       v: "pulse_brief",
                       t: "Daily pulse + weekly brief",
-                      d: "A short note on trading days and a fuller brief once a week.",
+                      d: "A short note on trading days, a fuller brief once a week and a monthly summary on the 1st.",
+                    },
+                    {
+                      v: "monthly",
+                      t: "Monthly summary only",
+                      d: "One message on the 1st: the month for the portfolio and the household's money.",
                     },
                   ] as const
                 ).map((opt) => (
@@ -678,7 +683,8 @@ export default function SettingsPage() {
                   <p className="text-xs text-muted">
                     The pulse goes out Tuesday to Saturday at your send time (after each
                     US trading day; nothing on a quiet day). The brief replaces it on the
-                    day you pick. The frequency setting above is ignored in this mode.
+                    day you pick, and the monthly summary replaces both on the 1st of the
+                    month. The frequency setting above is ignored in this mode.
                   </p>
                   <label className="flex items-center gap-2 text-sm text-ink">
                     Weekly brief on
@@ -695,7 +701,7 @@ export default function SettingsPage() {
                     </select>
                   </label>
                   <div className="flex gap-2">
-                    {(["pulse", "brief"] as const).map((k) => (
+                    {(["pulse", "brief", "monthly"] as const).map((k) => (
                       <button
                         key={k}
                         onClick={() => handlePreviewPulseBrief(k)}
@@ -706,10 +712,41 @@ export default function SettingsPage() {
                           ? "Building…"
                           : k === "pulse"
                             ? "Preview today's pulse"
-                            : "Preview the weekly brief"}
+                            : k === "brief"
+                              ? "Preview the weekly brief"
+                              : "Preview the monthly summary"}
                       </button>
                     ))}
                   </div>
+                  {pulsePreview &&
+                    ("error" in pulsePreview ? (
+                      <p className="text-sm text-terracotta">{pulsePreview.error}</p>
+                    ) : (
+                      <pre
+                        dir="auto"
+                        className="whitespace-pre-wrap rounded-[4px] bg-inset p-3 font-sans text-sm text-ink"
+                      >
+                        {pulsePreview.text}
+                      </pre>
+                    ))}
+                </div>
+              )}
+
+              {form.digest_mode === "monthly" && (
+                <div className="mt-4 space-y-3 border-t border-line pt-4">
+                  <p className="text-xs text-muted">
+                    One message on the 1st of each month at your send time: how the
+                    portfolio did over the month (in shekels too), the household&apos;s
+                    total money and what&apos;s coming up. The frequency setting above is
+                    ignored in this mode.
+                  </p>
+                  <button
+                    onClick={() => handlePreviewPulseBrief("monthly")}
+                    disabled={pulsePreviewing !== null}
+                    className="rounded-[2px] border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
+                  >
+                    {pulsePreviewing === "monthly" ? "Building…" : "Preview the monthly summary"}
+                  </button>
                   {pulsePreview &&
                     ("error" in pulsePreview ? (
                       <p className="text-sm text-terracotta">{pulsePreview.error}</p>

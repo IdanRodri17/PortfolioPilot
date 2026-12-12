@@ -17,7 +17,7 @@ from app.delivery.digest_dispatcher import DigestError, run_digest
 
 router = APIRouter()
 
-Kind = Literal["pulse", "brief"]
+Kind = Literal["pulse", "brief", "monthly"]
 
 
 async def _run(user_id: str, kind: str, send: bool) -> dict:

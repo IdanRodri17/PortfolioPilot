@@ -301,8 +301,9 @@ export interface MemorySavedData {
 export type Cadence = "daily" | "every_n_days" | "weekly";
 // V23: what a scheduled send contains. V31 adds "pulse_brief": a short daily
 // pulse (Tue–Sat) plus a weekly brief on brief_weekday.
-export type DigestMode = "full" | "changes_only" | "pulse_brief";
-export type PulseBriefKind = "pulse" | "brief";
+// V37 adds "monthly": only the monthly summary, on the 1st of the month.
+export type DigestMode = "full" | "changes_only" | "pulse_brief" | "monthly";
+export type PulseBriefKind = "pulse" | "brief" | "monthly";
 
 // V31: GET /api/digests/{kind}/preview/{user_id}. `text` is the Telegram
 // message as plain text; nothing is sent.

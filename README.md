@@ -331,6 +331,8 @@ A lighter schedule than a full report every day: a short **pulse** after each US
 
 **All of the household's money (V36).** `/finance` opens with one total: each linked login's portfolio (latest snapshot, converted at the live USD/ILS rate) plus every savings account (the V34 estimate when there is one). It is split into *available today* (the portfolio, study funds past six years, investment provident funds) and *locked* (pension, provident, managers' insurance, younger study funds). A joint portfolio entered by both partners counts once. One point per household per day is kept in `networth_points`, so the page and the Sunday brief show the change over about a month (`GET /api/finance/networth`). No point is stored on a day without a live dollar rate.
 
+**Monthly summary (V37).** On the 1st of each month the pulse/brief schedule sends a monthly summary instead of that day's message: the same layout as the weekly brief over 30 days (portfolio move in shekels and dollars, the dollar's share, best and worst holding, the market), then the household's total money and its change over the month, and the month ahead. `digest_mode = "monthly"` sends only this message. Preview it from Settings, or `python -m app.delivery.digest_cli --kind monthly`.
+
 Turn it on in **Settings → What to send → Daily pulse + weekly brief** (the in-process scheduler picks it up; the frequency setting is ignored in this mode). The same panel has preview buttons.
 
 To build one right now from the backend container:
