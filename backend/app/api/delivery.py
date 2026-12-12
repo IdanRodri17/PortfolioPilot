@@ -149,6 +149,7 @@ def upsert_delivery_preferences(
     pref.timezone = payload.timezone
     pref.enabled = payload.enabled
     pref.digest_mode = payload.digest_mode  # V23
+    pref.brief_weekday = payload.brief_weekday  # V31
     # Threshold alerts (V18). alert_state is owned by the evaluator and is never
     # touched here — a prefs save changes the rules, not the cooldown heartbeat.
     pref.alerts_enabled = payload.alerts_enabled

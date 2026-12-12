@@ -44,6 +44,7 @@ from app.db.base import SessionLocal
 from app.db.models import User, DeliveryPreference, Report
 from app.delivery.alerts import _fetch_market
 from app.delivery.change_digest import compute_change_digest
+from app.delivery.digest_dispatcher import digest_kind_for, run_digest
 from app.delivery.snapshots import latest_snapshot, save_snapshot
 from app.delivery.renderers import (
     render_change_digest_email,
@@ -77,7 +78,9 @@ class DeliveryError(Exception):
     """
 
 
-async def deliver_for_user(user_id: str) -> dict:
+async def deliver_for_user(
+    user_id: str, *, stamp_last_sent: bool = True, scheduled: bool = False
+) -> dict:
     """Produce one report for the user and deliver it to each enabled channel.
 
     Returns {report_id, channels: {telegram?: "sent"|"failed: ...", email?: ...}}
@@ -104,6 +107,8 @@ async def deliver_for_user(user_id: str) -> dict:
             "deliver_email": bool(pref.deliver_email),
             "deliver_telegram": bool(pref.deliver_telegram),
             "digest_mode": pref.digest_mode or "full",
+            "brief_weekday": pref.brief_weekday,
+            "timezone": pref.timezone,
         }
         # V23: the most recent archived report is the baseline a "changes_only"
         # digest diffs against (read here, inside the session).
@@ -119,6 +124,22 @@ async def deliver_for_user(user_id: str) -> dict:
         ctx["prev_snapshot"] = latest_snapshot(db, user_id)
     finally:
         db.close()
+
+    # V31: the daily pulse / weekly brief has its own graph and boundary. A
+    # manual run on a day with no scheduled message sends a pulse.
+    if ctx["digest_mode"] == "pulse_brief":
+        try:
+            weekday = datetime.now(ZoneInfo(ctx["timezone"])).weekday()
+        except Exception:  # noqa: BLE001
+            weekday = datetime.now(timezone.utc).weekday()
+        kind = digest_kind_for(weekday, ctx["brief_weekday"]) or "pulse"
+        return await run_digest(
+            user_id,
+            kind,
+            send=True,
+            stamp_last_sent=stamp_last_sent,
+            skip_quiet=scheduled,  # a quiet scheduled pulse sends nothing
+        )
 
     # V23: a "changes_only" preference sends a cheap, deterministic what-changed
     # digest (no graph, no LLM). The first-ever delivery has no prior report to
@@ -316,6 +337,12 @@ def _is_due(pref: DeliveryPreference, now: datetime) -> bool:
 
     last = pref.last_sent_at  # aware UTC, or None
 
+    # V31: pulse_brief ignores `cadence`: pulse Tue-Sat, brief on brief_weekday.
+    if (pref.digest_mode or "full") == "pulse_brief":
+        if digest_kind_for(now_local.weekday(), pref.brief_weekday) is None:
+            return False
+        return last is None or last < scheduled
+
     if pref.cadence == "weekly":
         if pref.weekday is None or now_local.weekday() != pref.weekday:
             return False
@@ -355,7 +382,7 @@ async def dispatch_due() -> dict:
     results: dict = {}
     for uid in due_ids:
         try:
-            results[uid] = await deliver_for_user(uid)
+            results[uid] = await deliver_for_user(uid, scheduled=True)
         except Exception as exc:  # noqa: BLE001 — one user can't sink the batch
             logger.exception("dispatch_due: delivery failed for %s", uid)
             results[uid] = {"error": str(exc)}

@@ -25,6 +25,8 @@ import type {
   AlertPreview,
   TrendingStock,
   DigestPreview,
+  PulseBriefKind,
+  PulseBriefPreview,
   WatchlistView,
   ImportRequest,
   ImportPreview,
@@ -312,6 +314,25 @@ export async function previewDigest(userId: string): Promise<DigestPreview> {
     headers: await authHeaders(),
   });
   if (!res.ok) throw new Error(`Failed to preview digest (${res.status})`);
+  return res.json();
+}
+
+// V31: build the daily pulse or weekly brief now and return its text; sends
+// nothing. Costs one small LLM call unless the day is quiet.
+export async function previewPulseBrief(
+  userId: string,
+  kind: PulseBriefKind,
+): Promise<PulseBriefPreview> {
+  const res = await fetch(`${API_BASE}/api/digests/${kind}/preview/${userId}`, {
+    headers: await authHeaders(),
+  });
+  if (!res.ok) {
+    let detail = "";
+    try {
+      detail = (await res.json()).detail ?? "";
+    } catch {}
+    throw new Error(detail || `Failed to preview ${kind} (${res.status})`);
+  }
   return res.json();
 }
 

@@ -27,6 +27,7 @@ import {
   setReportLanguage,
   previewAlerts,
   previewDigest,
+  previewPulseBrief,
   authHeaders,
 } from "@/lib/api";
 import type { TelegramLinkCode } from "@/lib/api";
@@ -37,6 +38,8 @@ import type {
   DeliveryPreferenceInput,
   AlertPreview,
   DigestPreview,
+  PulseBriefKind,
+  PulseBriefPreview,
   Cadence,
 } from "@/lib/types";
 
@@ -75,6 +78,7 @@ function defaultForm(): DeliveryPreferenceInput {
     timezone: "Asia/Jerusalem",
     enabled: true,
     digest_mode: "full",
+    brief_weekday: 6,
     alerts_enabled: false,
     alert_price_move_pct: null,
     alert_portfolio_move_pct: null,
@@ -95,6 +99,7 @@ function preferenceToForm(p: DeliveryPreference): DeliveryPreferenceInput {
     timezone: p.timezone,
     enabled: p.enabled,
     digest_mode: p.digest_mode,
+    brief_weekday: p.brief_weekday ?? 6,
     alerts_enabled: p.alerts_enabled,
     alert_price_move_pct: p.alert_price_move_pct,
     alert_portfolio_move_pct: p.alert_portfolio_move_pct,
@@ -128,6 +133,10 @@ export default function SettingsPage() {
   const [preview, setPreview] = useState<AlertPreview | null>(null);
   const [previewingDigest, setPreviewingDigest] = useState(false);
   const [digestPreview, setDigestPreview] = useState<DigestPreview | null>(null);
+  const [pulsePreviewing, setPulsePreviewing] = useState<PulseBriefKind | null>(null);
+  const [pulsePreview, setPulsePreview] = useState<
+    PulseBriefPreview | { error: string } | null
+  >(null);
   const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [connectError, setConnectError] = useState<string | null>(null);
   const [linkCode, setLinkCode] = useState<TelegramLinkCode | null>(null);
@@ -186,6 +195,18 @@ export default function SettingsPage() {
       setDigestPreview({ available: false, reason: errMsg(e) });
     } finally {
       setPreviewingDigest(false);
+    }
+  }
+
+  async function handlePreviewPulseBrief(kind: PulseBriefKind) {
+    setPulsePreviewing(kind);
+    setPulsePreview(null);
+    try {
+      setPulsePreview(await previewPulseBrief(userId!, kind));
+    } catch (e) {
+      setPulsePreview({ error: errMsg(e) });
+    } finally {
+      setPulsePreviewing(null);
     }
   }
 
@@ -613,7 +634,7 @@ export default function SettingsPage() {
               <p className="mb-4 text-xs text-faint">
                 Choose what each scheduled message contains.
               </p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-3">
                 {(
                   [
                     {
@@ -626,6 +647,11 @@ export default function SettingsPage() {
                       t: "What's changed",
                       d: "A lightweight digest of what moved since your last report.",
                     },
+                    {
+                      v: "pulse_brief",
+                      t: "Daily pulse + weekly brief",
+                      d: "A short note on trading days and a fuller brief once a week.",
+                    },
                   ] as const
                 ).map((opt) => (
                   <button
@@ -633,6 +659,7 @@ export default function SettingsPage() {
                     onClick={() => {
                       patch("digest_mode", opt.v);
                       setDigestPreview(null);
+                      setPulsePreview(null);
                     }}
                     className={`rounded-[4px] border p-3 text-left transition-colors ${
                       form.digest_mode === opt.v
@@ -645,6 +672,57 @@ export default function SettingsPage() {
                   </button>
                 ))}
               </div>
+
+              {form.digest_mode === "pulse_brief" && (
+                <div className="mt-4 space-y-3 border-t border-line pt-4">
+                  <p className="text-xs text-muted">
+                    The pulse goes out Tuesday to Saturday at your send time (after each
+                    US trading day; nothing on a quiet day). The brief replaces it on the
+                    day you pick. The frequency setting above is ignored in this mode.
+                  </p>
+                  <label className="flex items-center gap-2 text-sm text-ink">
+                    Weekly brief on
+                    <select
+                      value={form.brief_weekday ?? 6}
+                      onChange={(e) => patch("brief_weekday", parseInt(e.target.value))}
+                      className="rounded-[2px] border border-line bg-paper px-2 py-1 text-sm"
+                    >
+                      {WEEKDAYS.map((d, i) => (
+                        <option key={d} value={i}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="flex gap-2">
+                    {(["pulse", "brief"] as const).map((k) => (
+                      <button
+                        key={k}
+                        onClick={() => handlePreviewPulseBrief(k)}
+                        disabled={pulsePreviewing !== null}
+                        className="rounded-[2px] border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
+                      >
+                        {pulsePreviewing === k
+                          ? "Building…"
+                          : k === "pulse"
+                            ? "Preview today's pulse"
+                            : "Preview the weekly brief"}
+                      </button>
+                    ))}
+                  </div>
+                  {pulsePreview &&
+                    ("error" in pulsePreview ? (
+                      <p className="text-sm text-terracotta">{pulsePreview.error}</p>
+                    ) : (
+                      <pre
+                        dir="auto"
+                        className="whitespace-pre-wrap rounded-[4px] bg-inset p-3 font-sans text-sm text-ink"
+                      >
+                        {pulsePreview.text}
+                      </pre>
+                    ))}
+                </div>
+              )}
 
               {form.digest_mode === "changes_only" && (
                 <div className="mt-4 border-t border-line pt-4">

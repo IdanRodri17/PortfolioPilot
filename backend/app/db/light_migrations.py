@@ -59,6 +59,9 @@ _STATEMENTS = (
     # ── V30: reports are private until the owner shares them ──
     "ALTER TABLE reports ADD COLUMN IF NOT EXISTS "
     "shared BOOLEAN NOT NULL DEFAULT false",
+    # ── V31: weekday of the weekly brief (digest_mode "pulse_brief") ──
+    "ALTER TABLE delivery_preferences ADD COLUMN IF NOT EXISTS "
+    "brief_weekday INTEGER NOT NULL DEFAULT 6",
 )
 
 
