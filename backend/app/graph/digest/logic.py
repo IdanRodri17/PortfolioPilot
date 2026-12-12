@@ -19,6 +19,7 @@ from collections import defaultdict
 from typing import NamedTuple
 
 from app.delivery.change_digest import compute_change_digest
+from app.tools.stock_data import FUND_SECTOR
 
 # ─── thresholds ────────────────────────────────────────────────────────
 
@@ -126,6 +127,37 @@ def _ils(total_usd: float, fx_usd_ils: float | None) -> float | None:
     return round(total_usd * fx_usd_ils, 0) if fx_usd_ils else None
 
 
+def _add_shekel_move(
+    change: dict, total_ils: float | None, fx_change_pct: float | None
+) -> dict:
+    """V35: the same market move, in shekels.
+
+    Everything is valued in dollars, so in shekels the move compounds with
+    the dollar's own move: (1 + usd%) * (1 + fx%) - 1. For an Israeli holding
+    the S&P 500 this is often the bigger part of the story ("the index rose
+    1%, but the dollar fell 2%, so in shekels you're down"). Only set when the
+    live rate and the dollar's change are both known.
+    """
+    change["ils_move_pct"] = None
+    change["ils_move"] = None
+    usd_pct = change.get("market_move_pct")
+    if usd_pct is None or fx_change_pct is None or not total_ils:
+        return change
+    ils_pct = ((1 + usd_pct / 100) * (1 + fx_change_pct / 100) - 1) * 100
+    if ils_pct <= -100:
+        return change
+    then = total_ils / (1 + ils_pct / 100)
+    change["ils_move_pct"] = round(ils_pct, 2)
+    change["ils_move"] = round(total_ils - then, 0)
+    return change
+
+
+def _fx_block(fx_usd_ils: float | None, fx_change_pct: float | None) -> dict | None:
+    if not fx_usd_ils:
+        return None
+    return {"usd_ils": round(fx_usd_ils, 3), "change_pct": fx_change_pct}
+
+
 # ─── daily pulse ───────────────────────────────────────────────────────
 
 
@@ -138,6 +170,7 @@ def build_pulse_facts(
     events: list[dict],
     fx_usd_ils: float | None,
     as_of: str,
+    fx_change_pct: float | None = None,
 ) -> dict:
     """Every number the daily pulse shows. JSON-ready.
 
@@ -151,6 +184,8 @@ def build_pulse_facts(
         s: market[s].get("change_24h_percent") for s in values if s in market
     }
     change = _change_block(holdings, market, values, prev_snapshot, changes_24h)
+    total_ils = _ils(total, fx_usd_ils)
+    _add_shekel_move(change, total_ils, fx_change_pct)
 
     movers = sorted(
         (
@@ -178,7 +213,8 @@ def build_pulse_facts(
         "kind": "pulse",
         "as_of": as_of,
         "total_usd": total,
-        "total_ils": _ils(total, fx_usd_ils),
+        "total_ils": total_ils,
+        "fx": _fx_block(fx_usd_ils, fx_change_pct),
         "change": change,
         "benchmarks": [b for b in benchmarks if b.get("change_pct") is not None],
         "movers": movers,
@@ -206,6 +242,7 @@ def build_brief_facts(
     concentration_pct: float | None,
     fx_usd_ils: float | None,
     as_of: str,
+    fx_change_pct: float | None = None,
 ) -> dict:
     """Every number the weekly brief shows. JSON-ready.
 
@@ -217,6 +254,8 @@ def build_brief_facts(
     total = round(sum(values.values()), 2)
     weights = _weights(values)
     change = _change_block(holdings, market, values, week_snapshot, week_changes)
+    total_ils = _ils(total, fx_usd_ils)
+    _add_shekel_move(change, total_ils, fx_change_pct)
 
     rows = sorted(
         (
@@ -232,8 +271,14 @@ def build_brief_facts(
         key=lambda r: r["change_pct"],
         reverse=True,
     )
-    best = rows[0] if rows else None
+    # With one holding "best" and "worst" just repeat the portfolio's move.
+    best = rows[0] if len(rows) > 1 else None
     worst = rows[-1] if len(rows) > 1 else None
+
+    # V35: funds (ETFs, mutual funds) are baskets: no sector of their own and
+    # no single-name concentration risk.
+    funds = {s for s in values if sectors.get(s) == FUND_SECTOR}
+    all_funds = bool(values) and funds == set(values)
 
     by_sector: dict[str, float] = defaultdict(float)
     for s, v in values.items():
@@ -245,13 +290,13 @@ def build_brief_facts(
         ),
         key=lambda r: r["pct"],
         reverse=True,
-    ) if total > 0 else []
+    ) if total > 0 and not all_funds else []
 
     limit = concentration_pct or DEFAULT_CONCENTRATION_PCT
     concentration = [
         {"symbol": s, "pct": w, "limit_pct": limit}
         for s, w in sorted(weights.items(), key=lambda kv: kv[1], reverse=True)
-        if w >= limit
+        if w >= limit and s not in funds
     ]
 
     watch = sorted(
@@ -269,7 +314,8 @@ def build_brief_facts(
         "as_of": as_of,
         "period_days": 7,
         "total_usd": total,
-        "total_ils": _ils(total, fx_usd_ils),
+        "total_ils": total_ils,
+        "fx": _fx_block(fx_usd_ils, fx_change_pct),
         "change": change,
         "benchmarks": [b for b in benchmarks if b.get("change_pct") is not None],
         "holdings": rows,
@@ -281,6 +327,7 @@ def build_brief_facts(
         "events": events,
         "top_holding": _top_holding(weights),
         "holdings_count": len(holdings),
+        "all_funds": all_funds,
         "unpriced": sorted(s for s in holdings if s not in values),
         "quiet": False,
     }

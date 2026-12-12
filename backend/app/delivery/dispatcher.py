@@ -53,6 +53,7 @@ from app.delivery.renderers import (
     render_telegram_brief,
 )
 from app.tools.email_sender import send_email
+from app.tools.stock_data import fx_rate_is_live, usd_ils_rate
 from app.tools.telegram_sender import send_telegram_message
 
 logger = logging.getLogger(__name__)
@@ -260,6 +261,13 @@ async def _deliver_change_digest(user_id: str, ctx: dict) -> dict:
         market=market,
         prev_snapshot=ctx["prev_snapshot"],
     )
+    # V35: a shekel figure next to the dollar total, when the rate is live.
+    try:
+        rate = await asyncio.to_thread(usd_ils_rate)
+        if fx_rate_is_live() and digest["total_usd"]:
+            digest["total_ils"] = round(digest["total_usd"] * rate, 0)
+    except Exception:  # noqa: BLE001 — a missing ₪ line must not stop the send
+        pass
     # V28: this digest becomes the next one's baseline. Before V28 the baseline
     # stayed on the last full report, so a week of daily digests kept reporting
     # the whole week's change every day.

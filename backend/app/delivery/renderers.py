@@ -89,6 +89,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "since_last": "last report",
         "since": "since",
         "digest_footer": "A quick deltas-only update.",
+        "in_shekels": "About {amount} in shekels.",
         "manage_delivery": "Manage delivery",
         "not_advice_short": "not financial advice",
         "market_insights": "Market insights",
@@ -135,6 +136,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "since_last": "הדוח הקודם",
         "since": "מאז",
         "digest_footer": "עדכון קצר של השינויים בלבד.",
+        "in_shekels": "בערך {amount} בשקלים.",
         "manage_delivery": "ניהול משלוחים",
         "not_advice_short": "לא ייעוץ השקעות",
         "market_insights": "תובנות שוק",
@@ -194,6 +196,21 @@ def _pct(v) -> str:
     except (TypeError, ValueError):
         return "—"
     return f"{'+' if v > 0 else ''}{v:.2f}%"
+
+
+def _date(iso: str | None) -> str:
+    """2026-06-26 -> 26.06.2026 (V35: how dates are read in Israel, and
+    clearer than ISO in English too)."""
+    if not iso or len(iso) < 10:
+        return iso or ""
+    return f"{iso[8:10]}.{iso[5:7]}.{iso[0:4]}"
+
+
+def _ils_text(v) -> str:
+    try:
+        return f"₪{float(v):,.0f}"
+    except (TypeError, ValueError):
+        return ""
 
 
 def _sentiment_counts(insights: list[dict], lang: str = "en") -> str:
@@ -347,7 +364,7 @@ def render_change_digest_telegram(
     if digest.get("value_delta_pct") is not None:
         up = (digest.get("value_delta_usd") or 0) >= 0
         label = (
-            _t(lang, "portfolio_since", date=digest["prev_date"])
+            _t(lang, "portfolio_since", date=_date(digest["prev_date"]))
             if digest.get("prev_date")
             else _t(lang, "portfolio")
         )
@@ -361,6 +378,8 @@ def render_change_digest_telegram(
         lines.append(
             f"{_t(lang, 'portfolio_value')}: <b>{_esc(_usd(digest['total_usd']))}</b>"
         )
+    if digest.get("total_ils"):
+        lines.append(f"<i>{_t(lang, 'in_shekels', amount=_esc(_ils_text(digest['total_ils'])))}</i>")
     flows_line = _flows_line(digest, lang)
     if flows_line:
         lines.append(f"<i>{_esc(flows_line)}</i>")
@@ -400,10 +419,15 @@ def render_change_digest_email(digest: dict, base_url: str, lang: str = "en") ->
             f'{"▲" if up else "▼"} {_esc(_pct(digest["value_delta_pct"]))} '
             f'<span style="color:{_FAINT};font-weight:400;">'
             f'({_esc(_usd(digest["value_delta_usd"]))} {_t(lang, "since")} '
-            f'{_esc(digest.get("prev_date") or _t(lang, "since_last"))})</span></p>'
+            f'{_esc(_date(digest.get("prev_date")) or _t(lang, "since_last"))})</span></p>'
         )
     else:
         delta_html = ""
+    if digest.get("total_ils"):
+        delta_html += (
+            f'<p style="margin:4px 0 0;font-size:13px;color:{_MUTED};">'
+            f'{_t(lang, "in_shekels", amount=_esc(_ils_text(digest["total_ils"])))}</p>'
+        )
     flows_line = _flows_line(digest, lang)
     if flows_line:
         delta_html += (
@@ -412,8 +436,8 @@ def render_change_digest_email(digest: dict, base_url: str, lang: str = "en") ->
         )
 
     mover_rows = "".join(
-        f'<tr><td style="padding:6px 0;font-family:{_MONO};font-size:13px;color:{_INK};">{_esc(m["symbol"])}</td>'
-        f'<td align="right" style="padding:6px 0;font-family:{_MONO};font-size:13px;'
+        f'<tr><td width="60%" style="padding:6px 0;font-family:{_MONO};font-size:13px;color:{_INK};">{_esc(m["symbol"])}</td>'
+        f'<td align="{_end(lang)}" style="padding:6px 0;font-family:{_MONO};font-size:13px;'
         f'color:{_EMERALD if m["change_24h_percent"] >= 0 else _ROSE};">'
         f'{_esc(_pct(m["change_24h_percent"]))}</td></tr>'
         for m in (digest.get("movers") or [])[:5]

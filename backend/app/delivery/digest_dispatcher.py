@@ -190,7 +190,7 @@ async def run_digest(
             await asyncio.to_thread(
                 send_email,
                 ctx["email"],
-                digest_subject(kind, lang),
+                digest_subject(kind, lang, facts),
                 render_digest_email(facts, narrative, base_url, lang=lang),
             )
             channels["email"] = "sent"

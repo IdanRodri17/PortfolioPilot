@@ -7,6 +7,13 @@ failed the check) still renders a complete message, just without the "why".
 
 Telegram uses parse_mode=HTML (like renderers.py). Hebrew lines open with a
 Hebrew word so Telegram lays the paragraph out right-to-left.
+
+V35: both channels are built from one view (_view): a title, the value, the
+change, a few short context lines and then named sections. Telegram prints it
+as text with bold section names; the email draws a value card and a card per
+section. In Hebrew the shekel figure leads, because that's the money the
+household actually counts, and the message says how much of the move came
+from the dollar.
 """
 
 from __future__ import annotations
@@ -23,7 +30,11 @@ from app.delivery.renderers import (
     _INK,
     _MUTED,
     _PAGE_BG,
+    _EMERALD_BG,
     _ROSE,
+    _ROSE_BG,
+    _SLATE_BG,
+    _SLATE_INK,
     _html_attrs,
     _pct,
     _usd,
@@ -56,6 +67,16 @@ _S: dict[str, dict[str, str]] = {
         "earnings": "earnings",
         "ex_dividend": "ex-dividend",
         "quiet": "A quiet day in your portfolio, nothing worth a message.",
+        "in_usd": "In dollars {pct}",
+        "fx_up": "the dollar rose {pct} against the shekel",
+        "fx_down": "the dollar fell {pct} against the shekel",
+        "fx_flat": "the dollar barely moved against the shekel",
+        "in_ils": "In shekels {pct} ({amount})",
+        "sec_moved": "What moved",
+        "sec_mix": "Mix",
+        "sec_ahead": "Coming up",
+        "sec_notes": "Worth knowing",
+        "funds_only": "All in funds, so no single-stock risk to flag.",
         "unpriced": "No price for: {symbols}",
         "open": "Open PortfolioPilot →",
         "not_advice": "General information, not investment advice.",
@@ -87,6 +108,16 @@ _S: dict[str, dict[str, str]] = {
         "earnings": "דוח רבעוני",
         "ex_dividend": "יום אקס דיבידנד",
         "quiet": "יום שקט בתיק, שום דבר שמצדיק הודעה.",
+        "in_usd": "בדולרים {pct}",
+        "fx_up": "הדולר עלה {pct} מול השקל",
+        "fx_down": "הדולר ירד {pct} מול השקל",
+        "fx_flat": "הדולר כמעט לא זז מול השקל",
+        "in_ils": "בשקלים {pct} ({amount})",
+        "sec_moved": "מה זז",
+        "sec_mix": "הרכב התיק",
+        "sec_ahead": "מה בהמשך",
+        "sec_notes": "כדאי לדעת",
+        "funds_only": "הכל בקרנות, אז אין סיכון של מניה בודדת.",
         "unpriced": "אין מחיר עבור: {symbols}",
         "open": "לפתיחת PortfolioPilot ←",
         "not_advice": "מידע כללי, לא ייעוץ השקעות.",
@@ -127,30 +158,78 @@ def _signed_usd(v) -> str:
     return ("+" if v >= 0 else "−") + _usd(abs(v))
 
 
+# ─── money ─────────────────────────────────────────────────────────────
+
+
+def _signed_ils(v) -> str:
+    return ("+" if v >= 0 else "−") + _ils(abs(v))
+
+
+def _shekels_first(facts, lang) -> bool:
+    """Hebrew readers count in shekels; show ₪ first whenever we have the rate."""
+    return _l(lang) == "he" and bool(facts.get("total_ils"))
+
+
+def _usd0(v) -> str:
+    return f"${float(v):,.0f}"
+
+
+def _hero(facts, lang) -> tuple[str, str | None]:
+    """(main figure, secondary figure) for the portfolio value. Whole units:
+    cents on a portfolio total are noise."""
+    usd, ils = _usd0(facts["total_usd"]), facts.get("total_ils")
+    if _shekels_first(facts, lang):
+        return _ils(ils), usd
+    return usd, (_ils(ils) if ils else None)
+
+
 # ─── shared lines ──────────────────────────────────────────────────────
 
 
-def _value_line(facts, lang) -> str:
-    line = f"{_t(lang, 'value')}: <b>{_e(_usd(facts['total_usd']))}</b>"
-    if facts.get("total_ils"):
-        line += f" · {_e(_ils(facts['total_ils']))}"
-    return line
+def _change_label(facts, lang) -> str:
+    c = facts.get("change") or {}
+    if facts["kind"] == "brief":
+        return _t(lang, "this_week" if c.get("basis") == "snapshot" else "this_week_est")
+    if c.get("since"):
+        return _t(lang, "since", date=_dm(c["since"]))
+    return _t(lang, "last_24h")
 
 
-def _change_line(facts, lang) -> str | None:
+def _change(facts, lang) -> dict | None:
+    """{label, pct, amount, up}: the move in the lead currency."""
     c = facts.get("change") or {}
     if c.get("market_move_pct") is None:
         return None
-    if facts["kind"] == "brief":
-        label = _t(lang, "this_week" if c["basis"] == "snapshot" else "this_week_est")
-    elif c.get("since"):
-        label = _t(lang, "since", date=_dm(c["since"]))
+    if _shekels_first(facts, lang) and c.get("ils_move_pct") is not None:
+        pct, amount = c["ils_move_pct"], _signed_ils(c["ils_move"])
     else:
-        label = _t(lang, "last_24h")
-    return (
-        f"{_e(label)}: {_arrow(c['market_move_usd'])} {_e(_pct(c['market_move_pct']))} "
-        f"({_e(_signed_usd(c['market_move_usd']))})"
-    )
+        pct, amount = c["market_move_pct"], _signed_usd(c["market_move_usd"])
+    return {"label": _change_label(facts, lang), "pct": _pct(pct), "amount": amount, "up": pct >= 0}
+
+
+def _change_line(facts, lang) -> str | None:
+    ch = _change(facts, lang)
+    if not ch:
+        return None
+    arrow = "▲" if ch["up"] else "▼"
+    return f"{_e(ch['label'])}: {arrow} {_e(ch['pct'])} ({_e(ch['amount'])})"
+
+
+def _fx_line(facts, lang) -> str | None:
+    """How much of the move was the dollar. Only when it changes the picture."""
+    c = facts.get("change") or {}
+    fx = (facts.get("fx") or {}).get("change_pct")
+    if fx is None or c.get("ils_move_pct") is None:
+        return None
+    if abs(fx) < 0.1:
+        dollar = _t(lang, "fx_flat")
+    else:
+        dollar = _t(lang, "fx_up" if fx > 0 else "fx_down", pct=f"{abs(fx):.2f}%")
+    if _shekels_first(facts, lang):
+        other = _t(lang, "in_usd", pct=_pct(c["market_move_pct"]))
+    else:
+        other = _t(lang, "in_ils", pct=_pct(c["ils_move_pct"]), amount=_signed_ils(c["ils_move"]))
+    return _e(f"{other}, {dollar}.")
 
 
 def _flows_line(facts, lang) -> str | None:
@@ -158,7 +237,7 @@ def _flows_line(facts, lang) -> str | None:
     if flows is None or abs(flows) < 1:
         return None
     key = "flows_in" if flows > 0 else "flows_out"
-    return _t(lang, key, amount=_usd(abs(flows)))
+    return _e(_t(lang, key, amount=_usd(abs(flows))))
 
 
 def _bench_line(facts, lang) -> str | None:
@@ -169,15 +248,11 @@ def _bench_line(facts, lang) -> str | None:
     return f"{_t(lang, 'vs_market')}: {parts}"
 
 
-def _events_line(facts, lang) -> str | None:
-    ev = facts.get("events") or []
-    if not ev:
-        return None
-    key = "events_soon" if facts["kind"] == "pulse" else "events_week"
-    parts = " · ".join(
-        f"{_e(x['symbol'])} {_t(lang, x['type'])} {_dm(x['date'])}" for x in ev[:5]
-    )
-    return f"{_t(lang, key)}: {parts}"
+def _event_lines(facts, lang) -> list[str]:
+    return [
+        f"• {_e(x['symbol'])} {_t(lang, x['type'])} {_dm(x['date'])}"
+        for x in (facts.get("events") or [])[:5]
+    ]
 
 
 def _notes(narrative) -> dict[str, str]:
@@ -192,36 +267,52 @@ def _mover_line(row: dict, note: str | None) -> str:
     return f"{line} · {_e(note)}" if note else line
 
 
-# ─── Telegram ──────────────────────────────────────────────────────────
+# ─── the view both channels render ─────────────────────────────────────
 
 
-def _telegram_lines(facts: dict, narrative: dict | None, lang: str) -> list[str]:
+def _view(facts: dict, narrative: dict | None, lang: str) -> dict:
+    """Everything a pulse or brief says, in reading order. Lines are
+    Telegram-HTML (escaped text, <b>/<i> only)."""
     n = narrative or {}
-    title_key = "pulse_title" if facts["kind"] == "pulse" else "brief_title"
-    lines = [_t(lang, title_key, date=_dm(facts["as_of"]))]
+    kind = facts["kind"]
+    title_key = "pulse_title" if kind == "pulse" else "brief_title"
+    main, secondary = _hero(facts, lang)
+    view = {
+        "title": _t(lang, title_key, date=_dm(facts["as_of"])),
+        "tag": _t(lang, "pulse_tag" if kind == "pulse" else "brief_tag"),
+        "quiet": bool(kind == "pulse" and facts.get("quiet")),
+        "headline": _e(n["headline"]) if n.get("headline") else None,
+        "value_label": _t(lang, "value"),
+        "main": main,
+        "secondary": secondary,
+        "change": _change(facts, lang),
+        "context": [],
+        "sections": [],
+        "footer": _t(lang, "not_advice") if kind == "brief" else None,
+    }
+    if view["quiet"]:
+        view["headline"] = _e(_t(lang, "quiet"))
+        return view
 
-    if facts["kind"] == "pulse" and facts.get("quiet"):
-        lines.append(_e(_t(lang, "quiet")))
-        value = _value_line(facts, lang)
-        change = _change_line(facts, lang)
-        lines.append(value + (f" · {change}" if change else ""))
-        return lines
-
-    if n.get("headline"):
-        lines.append(f"<i>{_e(n['headline'])}</i>")
-    lines.append(_value_line(facts, lang))
-    for extra in (_change_line(facts, lang), _flows_line(facts, lang), _bench_line(facts, lang)):
-        if extra:
-            lines.append(extra)
-
+    view["context"] = [
+        x
+        for x in (_fx_line(facts, lang), _flows_line(facts, lang), _bench_line(facts, lang))
+        if x
+    ]
+    sections = view["sections"]
     notes = _notes(n)
-    if facts["kind"] == "pulse":
-        for m in facts.get("movers") or []:
-            lines.append(_mover_line(m, notes.get(m["symbol"])))
+
+    if kind == "pulse":
+        moved = [_mover_line(m, notes.get(m["symbol"])) for m in facts.get("movers") or []]
+        if moved:
+            sections.append({"heading": _t(lang, "sec_moved"), "lines": moved})
     else:
+        moved: list[str] = []
+        if n.get("week_summary"):
+            moved.append(_e(n["week_summary"]))
         best, worst = facts.get("best"), facts.get("worst")
         if best and worst:
-            lines.append(
+            moved.append(
                 _t(
                     lang,
                     "best_worst",
@@ -229,52 +320,94 @@ def _telegram_lines(facts: dict, narrative: dict | None, lang: str) -> list[str]
                     worst=f"{_e(worst['symbol'])} {_e(_pct(worst['change_pct']))}",
                 )
             )
-        elif best:
-            lines.append(
-                _t(lang, "best_only", best=f"{_e(best['symbol'])} {_e(_pct(best['change_pct']))}")
-            )
-        if n.get("week_summary"):
-            lines += ["", _e(n["week_summary"])]
-        if notes:
-            rows = {r["symbol"]: r for r in facts.get("holdings") or []}
-            lines += ["", f"<b>{_t(lang, 'why')}</b>"]
-            for sym, note in notes.items():
-                if sym in rows:
-                    lines.append(_mover_line(rows[sym], note))
+        rows = {r["symbol"]: r for r in facts.get("holdings") or []}
+        moved += [_mover_line(rows[s], note) for s, note in notes.items() if s in rows]
+        if moved:
+            sections.append({"heading": _t(lang, "sec_moved"), "lines": moved})
+
+        mix: list[str] = []
         if facts.get("sectors"):
             parts = " · ".join(f"{_e(s['sector'])} {s['pct']}%" for s in facts["sectors"][:4])
-            lines += ["", f"{_t(lang, 'sectors')}: {parts}"]
-        for c in facts.get("concentration") or []:
-            lines.append(_e(_t(lang, "concentration", symbol=c["symbol"], pct=c["pct"], limit=c["limit_pct"])))
+            mix.append(f"{_t(lang, 'sectors')}: {parts}")
+        mix += [
+            _e(_t(lang, "concentration", symbol=c["symbol"], pct=c["pct"], limit=c["limit_pct"]))
+            for c in facts.get("concentration") or []
+        ]
         if facts.get("watchlist"):
             parts = " · ".join(
                 f"{_e(w['symbol'])} {_e(_pct(w['change_pct']))}" for w in facts["watchlist"]
             )
-            lines.append(f"{_t(lang, 'watchlist')}: {parts}")
+            mix.append(f"{_t(lang, 'watchlist')}: {parts}")
+        if mix:
+            sections.append({"heading": _t(lang, "sec_mix"), "lines": mix})
 
-    ev = _events_line(facts, lang)
-    if ev:
-        lines.append(ev)
+        if facts.get("finance_lines"):
+            # V33: household savings/insurance lines, computed from imported files.
+            sections.append(
+                {"heading": _t(lang, "finance"), "lines": [_e(x) for x in facts["finance_lines"]]}
+            )
+
+    ahead = _event_lines(facts, lang)
     if n.get("watch_next"):
-        lines.append(f"👀 {_e(n['watch_next'])}")
+        ahead.append(f"👀 {_e(n['watch_next'])}")
+    if ahead:
+        heading = _t(lang, "events_soon" if kind == "pulse" else "events_week")
+        sections.append({"heading": heading, "lines": ahead})
+
+    extra: list[str] = []
     if n.get("personal_note"):
-        lines.append(f"💭 {_e(n['personal_note'])}")
+        extra.append(f"💭 {_e(n['personal_note'])}")
     if facts.get("unpriced"):
-        lines.append(f"<i>{_e(_t(lang, 'unpriced', symbols=', '.join(facts['unpriced'])))}</i>")
-    if facts["kind"] == "brief" and facts.get("finance_lines"):
-        # V33: household savings/insurance lines, computed from imported files.
-        lines += ["", f"<b>{_t(lang, 'finance')}</b>"]
-        lines += [_e(x) for x in facts["finance_lines"]]
-    if facts["kind"] == "brief":
-        lines += ["", f"<i>{_t(lang, 'not_advice')}</i>"]
+        extra.append(f"<i>{_e(_t(lang, 'unpriced', symbols=', '.join(facts['unpriced'])))}</i>")
+    if extra:
+        sections.append({"heading": None, "lines": extra})
+    return view
+
+
+# ─── Telegram ──────────────────────────────────────────────────────────
+
+
+def _value_line(view) -> str:
+    line = f"{_e(view['value_label'])}: <b>{_e(view['main'])}</b>"
+    if view["secondary"]:
+        line += f" · {_e(view['secondary'])}"
+    return line
+
+
+def _telegram_lines(view: dict) -> list[str]:
+    lines = [view["title"]]
+    if view["quiet"]:
+        lines.append(view["headline"])
+        ch = view["change"]
+        value = _value_line(view)
+        if ch:
+            value += f" · {_e(ch['label'])} {'▲' if ch['up'] else '▼'} {_e(ch['pct'])}"
+        lines.append(value)
+        return lines
+    if view["headline"]:
+        lines.append(f"<i>{view['headline']}</i>")
+    lines += ["", _value_line(view)]
+    ch = view["change"]
+    if ch:
+        lines.append(
+            f"{_e(ch['label'])}: {'▲' if ch['up'] else '▼'} <b>{_e(ch['pct'])}</b> ({_e(ch['amount'])})"
+        )
+    lines += view["context"]
+    for sec in view["sections"]:
+        lines.append("")
+        if sec["heading"]:
+            lines.append(f"<b>{_e(sec['heading'])}</b>")
+        lines += sec["lines"]
+    if view["footer"]:
+        lines += ["", f"<i>{_e(view['footer'])}</i>"]
     return lines
 
 
 def render_digest_telegram(
     facts: dict, narrative: dict | None, base_url: str, lang: str = "en"
 ) -> str:
-    lines = _telegram_lines(facts, narrative, lang)
-    lines.append(f'<a href="{_e(base_url)}/">{_t(lang, "open")}</a>')
+    lines = _telegram_lines(_view(facts, narrative, lang))
+    lines += ["", f'<a href="{_e(base_url)}/">{_t(lang, "open")}</a>']
     return "\n".join(lines)
 
 
@@ -289,49 +422,98 @@ def to_plain_text(telegram_html: str) -> str:
 # ─── Email ─────────────────────────────────────────────────────────────
 
 
+def _email_section(sec: dict) -> str:
+    heading = (
+        f'<p style="margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.08em;'
+        f'text-transform:uppercase;color:{_FAINT};">{_e(sec["heading"])}</p>'
+        if sec["heading"]
+        else ""
+    )
+    rows = "".join(
+        f'<p dir="auto" style="margin:0 0 6px;font-size:14px;line-height:1.55;color:{_INK};">{ln.removeprefix("• ")}</p>'
+        for ln in sec["lines"]
+    )
+    return (
+        f'<tr><td style="padding:6px 28px 10px;">'
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        f'style="border:1px solid {_BORDER};border-radius:12px;"><tr><td style="padding:14px 16px;">'
+        f"{heading}{rows}</td></tr></table></td></tr>"
+    )
+
+
+def _preheader(view: dict) -> str:
+    ch = view["change"]
+    if view["quiet"] or not ch:
+        return f"{view['main']}"
+    return f"{view['main']} · {ch['label']} {ch['pct']} ({ch['amount']})"
+
+
 def render_digest_email(
     facts: dict, narrative: dict | None, base_url: str, lang: str = "en"
 ) -> str:
-    """The same content as Telegram, in the house email style (RTL for Hebrew)."""
-    lines = _telegram_lines(facts, narrative, lang)
-    title, body = lines[0], lines[1:]
-    tag = _t(lang, "pulse_tag" if facts["kind"] == "pulse" else "brief_tag")
-    paras = []
-    for ln in body:
-        if not ln:
-            continue
-        colour = _INK
-        if "▼" in ln and ln.startswith("•"):
-            colour = _ROSE
-        paras.append(
-            f'<p style="margin:0 0 8px;font-size:14px;line-height:1.55;color:{colour};">{ln}</p>'
-        )
+    """The same content as Telegram, laid out as a value card plus one card per
+    section, in the house email style (RTL for Hebrew)."""
+    view = _view(facts, narrative, lang)
     end = "left" if _l(lang) == "he" else "right"
+    ch = view["change"]
+    if ch:
+        ink, bg = (_EMERALD, _EMERALD_BG) if ch["up"] else (_ROSE, _ROSE_BG)
+        change_html = (
+            f'<p style="margin:10px 0 0;">'
+            f'<span style="display:inline-block;padding:4px 10px;border-radius:999px;background:{bg};'
+            f'font-size:14px;font-weight:700;color:{ink};">{"▲" if ch["up"] else "▼"} {_e(ch["pct"])}</span>'
+            f'<span style="font-size:14px;color:{_MUTED};padding:0 8px;">{_e(ch["amount"])} · {_e(ch["label"])}</span></p>'
+        )
+    else:
+        change_html = ""
+    secondary = (
+        f'<span style="font-size:15px;font-weight:500;color:{_FAINT};padding:0 8px;">{_e(view["secondary"])}</span>'
+        if view["secondary"]
+        else ""
+    )
+    headline = (
+        f'<p dir="auto" style="margin:0 0 14px;font-size:16px;line-height:1.5;color:{_SLATE_INK};">{view["headline"]}</p>'
+        if view["headline"]
+        else ""
+    )
+    context = "".join(
+        f'<p dir="auto" style="margin:6px 0 0;font-size:13px;line-height:1.5;color:{_MUTED};">{x}</p>'
+        for x in view["context"]
+    )
+    sections = "".join(_email_section(s) for s in view["sections"])
+    footer = f' · {_e(view["footer"])}' if view["footer"] else ""
     return f"""<!DOCTYPE html>
 <html {_html_attrs(lang)}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>PortfolioPilot — {_e(tag)}</title>
+<title>PortfolioPilot — {_e(view["tag"])}</title>
 </head>
 <body style="margin:0;padding:0;background:{_PAGE_BG};">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;color:{_PAGE_BG};">{_e(_preheader(view))}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{_PAGE_BG};padding:28px 12px;">
   <tr><td align="center">
     <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;background:{_CARD_BG};border:1px solid {_BORDER};border-radius:16px;overflow:hidden;font-family:{_FONT};">
-      <tr><td style="padding:24px 28px;border-bottom:1px solid {_BORDER};">
+      <tr><td style="padding:22px 28px;border-bottom:1px solid {_BORDER};">
         <span style="font-size:17px;font-weight:700;color:{_INK};">Portfolio<span style="color:{_EMERALD};">Pilot</span></span>
-        <span style="float:{end};font-size:12px;color:{_FAINT};">{_e(tag)}</span>
+        <span style="float:{end};font-size:12px;color:{_FAINT};">{_e(view["tag"])} · {_e(_dm(facts["as_of"]))}</span>
       </td></tr>
-      <tr><td style="padding:22px 28px 10px;">
-        <p style="margin:0 0 14px;font-size:18px;font-weight:700;color:{_INK};">{title}</p>
-        {"".join(paras)}
+      <tr><td style="padding:24px 28px 14px;">
+        {headline}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{_SLATE_BG};border-radius:14px;"><tr><td style="padding:18px 20px;">
+          <p style="margin:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:{_FAINT};">{_e(view["value_label"])}</p>
+          <p style="margin:6px 0 0;font-size:32px;font-weight:700;letter-spacing:-.02em;color:{_INK};">{_e(view["main"])}{secondary}</p>
+          {change_html}
+          {context}
+        </td></tr></table>
       </td></tr>
-      <tr><td style="padding:8px 28px 26px;">
+      {sections}
+      <tr><td style="padding:10px 28px 26px;">
         <a href="{_e(base_url)}/" style="display:inline-block;padding:11px 20px;background:{_EMERALD};border-radius:10px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">{_t(lang, "open")}</a>
       </td></tr>
       <tr><td style="padding:16px 28px;border-top:1px solid {_BORDER};background:#fafbfc;">
-        <p style="margin:0;font-size:11px;color:{_FAINT};"><a href="{_e(base_url)}/settings" style="color:{_MUTED};">{_t(lang, "manage")}</a> · {_t(lang, "not_advice")}</p>
+        <p style="margin:0;font-size:11px;color:{_FAINT};"><a href="{_e(base_url)}/settings" style="color:{_MUTED};">{_t(lang, "manage")}</a>{footer}</p>
       </td></tr>
     </table>
   </td></tr>
@@ -346,5 +528,13 @@ DIGEST_SUBJECTS = {
 }
 
 
-def digest_subject(kind: str, lang: str | None) -> str:
-    return DIGEST_SUBJECTS[_l(lang)][kind]
+def digest_subject(kind: str, lang: str | None, facts: dict | None = None) -> str:
+    """The email subject. With facts, it carries the number people open the
+    mail for: "התדריך השבועי של התיק · ▲ +0.80% · ₪123,456"."""
+    base = DIGEST_SUBJECTS[_l(lang)][kind]
+    if not facts or not facts.get("total_usd"):
+        return base
+    view = _view(facts, None, _l(lang))
+    ch = view["change"]
+    move = f" · {'▲' if ch['up'] else '▼'} {ch['pct']}" if ch and not view["quiet"] else ""
+    return f"{base}{move} · {view['main']}"
