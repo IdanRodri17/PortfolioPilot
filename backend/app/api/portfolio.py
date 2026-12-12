@@ -26,7 +26,8 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_owner_or_demo, require_user
+from app.api.deps import require_owner, require_owner_or_demo, require_user
+from app.finance.gains_tax_live import gains_tax_for
 from app.db.base import get_db
 from app.db.models import User, Portfolio
 from app.schemas.portfolio import (
@@ -72,6 +73,7 @@ def _to_response(user: User, portfolio: Portfolio) -> PortfolioResponse:
         user_id=user.id,
         assets=portfolio.assets,
         cost_basis=portfolio.cost_basis or {},
+        cost_dates=dict(portfolio.cost_dates or {}),
         risk_profile=user.risk_profile,
         updated_at=portfolio.updated_at,
     )
@@ -112,12 +114,23 @@ def upsert_portfolio(
         )
 
     user = db.get(User, payload.user_id)
+    # V38: buy dates are stored as ISO strings, only for symbols still held. A
+    # client that doesn't send cost_dates at all (e.g. the import page) keeps
+    # the stored ones instead of wiping them.
+    if "cost_dates" in payload.model_fields_set:
+        cost_dates = {
+            s: d.isoformat() for s, d in payload.cost_dates.items() if s in payload.assets
+        }
+    else:
+        old = (user.portfolio.cost_dates or {}) if user and user.portfolio else {}
+        cost_dates = {s: d for s, d in dict(old).items() if s in payload.assets}
 
     if user is None:
         # First-time write for this user — create both rows.
         user = User(id=payload.user_id, risk_profile=payload.risk_profile)
         user.portfolio = Portfolio(
-            user_id=user.id, assets=payload.assets, cost_basis=payload.cost_basis
+            user_id=user.id, assets=payload.assets, cost_basis=payload.cost_basis,
+            cost_dates=cost_dates,
         )
         db.add(user)
     else:
@@ -126,13 +139,15 @@ def upsert_portfolio(
             # Defensive: shouldn't occur via this API but possible if
             # rows were ever created manually.
             user.portfolio = Portfolio(
-                user_id=user.id, assets=payload.assets, cost_basis=payload.cost_basis
+                user_id=user.id, assets=payload.assets, cost_basis=payload.cost_basis,
+                cost_dates=cost_dates,
             )
         else:
             # JSONB columns don't track in-place mutation — assign a
             # whole new dict so SQLAlchemy flags the column as dirty.
             user.portfolio.assets = payload.assets
             user.portfolio.cost_basis = payload.cost_basis
+            user.portfolio.cost_dates = cost_dates
 
     db.commit()
     db.refresh(user.portfolio)  # pulls back the server-side updated_at
@@ -252,6 +267,31 @@ def validate_ticker(symbol: str) -> dict:
         "price": result["price"],
         "currency": result.get("currency", "USD"),
     }
+
+
+@router.get(
+    "/api/portfolio/{user_id}/tax-estimate",
+    summary="Capital-gains tax if the whole portfolio were sold today (V38)",
+)
+def tax_estimate(
+    user_id: str,
+    db: Session = Depends(get_db),
+    _owner: str = Depends(require_owner),
+) -> dict:
+    """An estimate for planning, not a tax calculation: see app/finance/gains_tax.py.
+    Prices are fetched live; holdings without a buy price are listed, not guessed."""
+    user = db.get(User, user_id)
+    if user is None or user.portfolio is None:
+        raise HTTPException(status_code=404, detail=f"No portfolio found for user_id '{user_id}'.")
+    holdings = {s: float(q) for s, q in dict(user.portfolio.assets).items()}
+    out = gains_tax_for(
+        holdings, dict(user.portfolio.cost_basis or {}), dict(user.portfolio.cost_dates or {})
+    )
+    if out is None:
+        raise HTTPException(
+            status_code=503, detail="Live prices or the dollar rate aren't available right now."
+        )
+    return out
 
 
 @router.get(

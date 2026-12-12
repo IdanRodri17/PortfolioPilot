@@ -35,6 +35,8 @@ from app.delivery.digest_renderers import (
 )
 from app.delivery.snapshots import latest_snapshot, save_snapshot, snapshot_before
 from app.finance.brief import finance_lines_for_user
+from app.finance.gains_tax import tax_lines
+from app.finance.gains_tax_live import gains_tax_for
 from app.observability.tracing import build_run_config
 from app.tools.email_sender import send_email
 from app.tools.telegram_sender import send_telegram_message
@@ -81,6 +83,8 @@ def _load_context(user_id: str, kind: str, now: datetime) -> dict:
             tz = ZoneInfo(_DEFAULT_TZ)
         ctx = {
             "holdings": {s: float(q) for s, q in dict(user.portfolio.assets).items()},
+            "cost_basis": dict(user.portfolio.cost_basis or {}),
+            "cost_dates": dict(user.portfolio.cost_dates or {}),
             "watchlist": list(user.watchlist or []),
             "language": user.language or "en",
             "email": user.email,
@@ -172,6 +176,20 @@ async def run_digest(
         facts["finance_lines"] = finance_lines_for_user(
             user_id, lang, portfolio_usd=facts.get("total_usd"), usd_ils=fx.get("usd_ils")
         )
+    if kind == "monthly" and fx.get("usd_ils"):
+        # V38: what selling everything would cost in tax (plain Python, no LLM).
+        try:
+            est = await asyncio.to_thread(
+                gains_tax_for,
+                ctx["holdings"],
+                ctx.get("cost_basis") or {},
+                ctx.get("cost_dates") or {},
+                result.get("market") or {},
+                fx["usd_ils"],
+            )
+            facts["tax_lines"] = tax_lines(est, lang)
+        except Exception as exc:  # noqa: BLE001 — never sink the summary over this
+            logger.warning("monthly: tax estimate failed for %s — %s", user_id, exc)
     telegram_html = render_digest_telegram(facts, narrative, base_url, lang=lang)
     out = {
         "kind": kind,

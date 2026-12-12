@@ -12,7 +12,7 @@ Versioning:
           open `assets` dict.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Dict, List, Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -40,9 +40,24 @@ class PortfolioRequest(BaseModel):
         description="Optional per-symbol buy price (cost basis) in the symbol's "
         "native currency (USD, or ILS for TASE), for gain/loss. e.g. {'AAPL': 150}.",
     )
+    cost_dates: Dict[str, date] = Field(
+        default_factory=dict,
+        description="Optional per-symbol buy date (V38), for the gains-tax estimate. "
+        "e.g. {'VOO': '2021-03-15'}.",
+    )
     risk_profile: RiskProfile = Field(
         description="User's risk tolerance — shapes the V3 risk_agent thresholds."
     )
+
+    @field_validator("cost_dates")
+    @classmethod
+    def _validate_cost_dates(cls, v: Dict[str, date]) -> Dict[str, date]:
+        for symbol, d in v.items():
+            if d > date.today():
+                raise ValueError(f"Buy date for '{symbol}' is in the future ({d}).")
+            if d.year < 1950:
+                raise ValueError(f"Buy date for '{symbol}' looks wrong ({d}).")
+        return v
 
     @field_validator("assets")
     @classmethod
@@ -97,6 +112,7 @@ class PortfolioResponse(BaseModel):
     user_id: str
     assets: Dict[str, float]
     cost_basis: Dict[str, float] = Field(default_factory=dict)
+    cost_dates: Dict[str, str] = Field(default_factory=dict)  # V38, ISO dates
     risk_profile: RiskProfile
     updated_at: datetime = Field(
         description="When the portfolio row was last written (server-side timestamp)."

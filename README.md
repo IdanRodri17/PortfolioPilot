@@ -333,6 +333,8 @@ A lighter schedule than a full report every day: a short **pulse** after each US
 
 **Monthly summary (V37).** On the 1st of each month the pulse/brief schedule sends a monthly summary instead of that day's message: the same layout as the weekly brief over 30 days (portfolio move in shekels and dollars, the dollar's share, best and worst holding, the market), then the household's total money and its change over the month, and the month ahead. `digest_mode = "monthly"` sends only this message. Preview it from Settings, or `python -m app.delivery.digest_cli --kind monthly`.
 
+**Tax if you sold today (V38).** `/portfolio` takes an optional buy date per holding and has an "Estimate the tax" card (`GET /api/portfolio/{user_id}/tax-estimate`); the monthly summary carries the same line. It is a planning estimate under simplified Israeli rules (`app/finance/gains_tax.py`): 25% on the net gain, losses offsetting gains; dollar assets use the dollar gain at today's rate, capped at the shekel gain when the buy date (and so the buy-day rate) is known; shekel assets use the nominal gain, an upper bound because the inflation deduction isn't applied. Surtax is not included.
+
 Turn it on in **Settings → What to send → Daily pulse + weekly brief** (the in-process scheduler picks it up; the frequency setting is ignored in this mode). The same panel has preview buttons.
 
 To build one right now from the backend container:

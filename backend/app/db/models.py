@@ -129,6 +129,9 @@ class Portfolio(Base):
     # in the symbol's NATIVE currency (USD, or ILS for TASE). {symbol: buy_price}.
     # Empty = no cost basis tracked; additive + backward-compatible.
     cost_basis = Column(JSONB, nullable=False, default=dict, server_default="{}")
+    # V38: optional buy date per symbol, ISO "YYYY-MM-DD" ({symbol: date}). Lets
+    # the gains-tax estimate use the dollar rate on the day of purchase.
+    cost_dates = Column(JSONB, nullable=False, default=dict, server_default="{}")
 
     updated_at = Column(
         DateTime(timezone=True),
