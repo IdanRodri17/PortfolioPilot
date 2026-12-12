@@ -5,6 +5,12 @@ V2: User and Portfolio (this file).
 V5: Report (historical persisted reports).
 V7: User.telegram_chat_id (set by the Telegram connect flow) + DeliveryPreference
     (per-user scheduled-delivery settings).
+V28: PortfolioSnapshot (holdings + USD prices at every delivered report/digest).
+V29: User.telegram_link_code / telegram_link_expires_at (one-time Telegram
+     link code) + User.language ("en" | "he").
+V30: Report.shared (a report is readable without login only once its owner
+     shares it).
+V31: DeliveryPreference.brief_weekday (daily pulse + weekly brief mode).
 
 The langgraph.store.postgres tables for semantic memory (V5) are not
 declared here — they are auto-managed by store.setup() and live
@@ -36,6 +42,12 @@ class User(Base):
     email = Column(String, nullable=True)
     telegram_chat_id = Column(String, nullable=True)
     # Telegram chat to deliver to; set by the V7 connect flow. Null until linked.
+    # V29: a short-lived one-time code the user sends the bot as "/start CODE",
+    # so connecting binds THEIR chat, not whoever messaged the bot last.
+    telegram_link_code = Column(String, nullable=True)
+    telegram_link_expires_at = Column(DateTime(timezone=True), nullable=True)
+    # V29: language for the report narrative and Telegram/email deliveries.
+    language = Column(String, nullable=False, default="en", server_default="en")
     hashed_password = Column(String, nullable=True)
     # bcrypt hash for credential login (V8). Null = this user can't log in
     # with a password (e.g. rows created before auth, or seeded portfolios).
@@ -170,6 +182,42 @@ class Report(Base):
     )
     raw_result = Column(JSONB, nullable=False)
     confidence_flag = Column(String, nullable=True)  # "high" | "low" | None
+    # V30: opt-in public link. False = only the owner can read the report.
+    shared = Column(Boolean, nullable=False, default=False, server_default="false")
+
+
+class PortfolioSnapshot(Base):
+    """What the portfolio held and what each holding was worth, at one moment (V28).
+
+    Written every time a report or a what-changed digest is produced, so the
+    next digest can diff against the LAST thing the user saw instead of the last
+    full report (which a run of changes_only digests never refreshes).
+
+    Keeping holdings AND prices lets the diff split the value change in two:
+        market_move = sum(prev_qty * (price_now - price_prev))  # performance
+        flows       = everything else                          # buys/sells
+    so adding a new stock never shows up as "the portfolio went up".
+
+    holdings: {symbol: quantity}; prices: {symbol: USD price}. Symbols that
+    couldn't be priced at snapshot time are absent from prices.
+    """
+
+    __tablename__ = "portfolio_snapshots"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(
+        String,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    taken_at = Column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+    holdings = Column(JSONB, nullable=False)
+    prices = Column(JSONB, nullable=False)
+    total_usd = Column(Float, nullable=False)
+    source = Column(String, nullable=False)  # "report" | "digest"
 
 
 class DeliveryPreference(Base):
@@ -244,6 +292,10 @@ class DeliveryPreference(Base):
     # sends a lightweight what-changed-since-last-report digest (deterministic,
     # no graph run). Default "full" keeps existing users on the old behavior.
     digest_mode = Column(String, nullable=False, default="full", server_default="full")
+    # V31: digest_mode "pulse_brief" sends a short daily pulse Tue-Sat and a
+    # weekly brief on this weekday (0=Mon..6=Sun; default Sunday). `cadence`
+    # is ignored in that mode.
+    brief_weekday = Column(Integer, nullable=False, default=6, server_default="6")
 
     # Drives the due-check + dedupe (stamped after a successful send).
     last_sent_at = Column(DateTime(timezone=True), nullable=True)

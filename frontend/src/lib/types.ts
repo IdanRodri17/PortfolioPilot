@@ -279,6 +279,7 @@ export interface ReportDetail {
   user_id: string;
   generated_at: string;
   confidence_flag: string | null;
+  shared?: boolean; // V30: public /r/{id} link is on
   report: FinalReport;
 }
 
@@ -298,8 +299,19 @@ export interface MemorySavedData {
 }
 
 export type Cadence = "daily" | "every_n_days" | "weekly";
-// V23: what a scheduled send contains.
-export type DigestMode = "full" | "changes_only";
+// V23: what a scheduled send contains. V31 adds "pulse_brief": a short daily
+// pulse (Tue–Sat) plus a weekly brief on brief_weekday.
+export type DigestMode = "full" | "changes_only" | "pulse_brief";
+export type PulseBriefKind = "pulse" | "brief";
+
+// V31: GET /api/digests/{kind}/preview/{user_id}. `text` is the Telegram
+// message as plain text; nothing is sent.
+export interface PulseBriefPreview {
+  kind: PulseBriefKind;
+  text: string;
+  guardrail_problems: string[];
+  llm_error: string | null;
+}
 
 // V23: the lightweight what-changed digest (deltas vs the last report).
 export interface DigestMover {
@@ -335,6 +347,7 @@ export interface DeliveryPreference {
   timezone: string;             // IANA name, e.g. "Asia/Jerusalem"
   enabled: boolean;
   digest_mode: DigestMode;      // V23: full report vs what-changed digest
+  brief_weekday?: number;       // V31: 0=Mon … 6=Sun, weekly brief day for pulse_brief
   // Threshold alerts (V18). A null threshold = that rule is off.
   alerts_enabled: boolean;
   alert_price_move_pct: number | null;
@@ -348,10 +361,14 @@ export interface DeliveryPreference {
 // What GET /api/delivery-preferences/{user_id} returns: the preference plus
 // the two "is this channel even usable" flags the page needs to gate the
 // checkboxes (you can't enable email with no address on file, etc.).
+// V29: language of the report narrative and Telegram/email deliveries.
+export type ReportLanguage = "en" | "he";
+
 export interface DeliveryPreferencesView {
   user_id: string;
   email_set: boolean;
   telegram_connected: boolean;
+  language?: ReportLanguage; // V29 (absent on older backends = "en")
   preference: DeliveryPreference | null; // null until first saved
 }
 
@@ -367,6 +384,7 @@ export interface DeliveryPreferenceInput {
   timezone: string;
   enabled: boolean;
   digest_mode: DigestMode; // V23
+  brief_weekday?: number; // V31
   // Threshold alerts (V18). null = the rule is off.
   alerts_enabled: boolean;
   alert_price_move_pct?: number | null;

@@ -25,9 +25,12 @@ import type {
   AlertPreview,
   TrendingStock,
   DigestPreview,
+  PulseBriefKind,
+  PulseBriefPreview,
   WatchlistView,
   ImportRequest,
   ImportPreview,
+  ReportLanguage,
 } from "@/lib/types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -135,8 +138,12 @@ export async function getReportsHistory(userId: string): Promise<ReportSummary[]
 }
 
 // Public capability URL (uuid4) — no auth, reused by V15 public report sharing.
+// V30: reports are private unless shared, so send the token when there is one
+// (history page). The public /r/{id} page works without it for shared reports.
 export async function getReport(reportId: string): Promise<ReportDetail> {
-  const res = await fetch(`${API_BASE}/api/reports/${reportId}`);
+  const res = await fetch(`${API_BASE}/api/reports/${reportId}`, {
+    headers: await authHeaders(),
+  });
   if (!res.ok) throw new Error(`getReport failed: HTTP ${res.status}`);
   return res.json();
 }
@@ -310,6 +317,25 @@ export async function previewDigest(userId: string): Promise<DigestPreview> {
   return res.json();
 }
 
+// V31: build the daily pulse or weekly brief now and return its text; sends
+// nothing. Costs one small LLM call unless the day is quiet.
+export async function previewPulseBrief(
+  userId: string,
+  kind: PulseBriefKind,
+): Promise<PulseBriefPreview> {
+  const res = await fetch(`${API_BASE}/api/digests/${kind}/preview/${userId}`, {
+    headers: await authHeaders(),
+  });
+  if (!res.ok) {
+    let detail = "";
+    try {
+      detail = (await res.json()).detail ?? "";
+    } catch {}
+    throw new Error(detail || `Failed to preview ${kind} (${res.status})`);
+  }
+  return res.json();
+}
+
 // Mirrors GET /api/ticker/validate (api/portfolio.py). Public market data — no
 // auth. `found:false` is a normal 200 (unknown ticker); a thrown error means a
 // real fetch failure (e.g. 502), which callers treat as "couldn't verify".
@@ -338,17 +364,65 @@ export async function validateTicker(symbol: string): Promise<TickerValidation> 
   return res.json();
 }
 
+// V29: one-time code the user sends to the bot as "/start CODE", so connecting
+// binds their chat and not whoever messaged the bot last. Valid for 10 minutes.
+export interface TelegramLinkCode {
+  code: string;
+  expires_at: string; // ISO UTC
+  bot_link: string | null; // t.me deep link, when the bot username is configured
+}
+
+export async function getTelegramLinkCode(userId: string): Promise<TelegramLinkCode> {
+  const res = await fetch(`${API_BASE}/api/telegram/link-code/${userId}`, {
+    method: "POST",
+    headers: await authHeaders(),
+  });
+  if (!res.ok) {
+    const detail = await res.json().catch(() => null);
+    throw new Error(detail?.detail ?? `Failed to get a Telegram code (${res.status})`);
+  }
+  return res.json();
+}
+
+// V29: PUT /api/users/{user_id}/language — "en" | "he".
+export async function setReportLanguage(
+  userId: string,
+  language: ReportLanguage,
+): Promise<{ user_id: string; language: ReportLanguage }> {
+  const res = await fetch(`${API_BASE}/api/users/${userId}/language`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify({ language }),
+  });
+  if (!res.ok) throw new Error(`Failed to save language (${res.status})`);
+  return res.json();
+}
+
 export async function connectTelegram(
   userId: string,
-): Promise<{ telegram_connected: boolean; chat_id: string }> {
+): Promise<{ user_id: string; telegram_chat_id: string; chat_name: string }> {
   const res = await fetch(`${API_BASE}/api/telegram/connect/${userId}`, {
     method: "POST",
     headers: await authHeaders(),
   });
   if (!res.ok) {
     const detail = await res.json().catch(() => null);
-    // 409 = "message the bot first, then connect"
+    // 409 = no code yet / code expired / the bot hasn't received the code
     throw new Error(detail?.detail ?? `Failed to connect Telegram (${res.status})`);
   }
+  return res.json();
+}
+
+// V30: turn a report's public /r/{id} link on (or off). Owner only.
+export async function shareReport(
+  reportId: string,
+  shared = true,
+): Promise<{ report_id: string; shared: boolean }> {
+  const res = await fetch(`${API_BASE}/api/reports/${reportId}/share`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify({ shared }),
+  });
+  if (!res.ok) throw new Error(`Failed to share the report (${res.status})`);
   return res.json();
 }

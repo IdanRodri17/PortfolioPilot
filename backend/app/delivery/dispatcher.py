@@ -39,10 +39,13 @@ from langgraph.types import Command
 import app.graph.builder as graph_builder
 from app.api.generate import _persist_report
 from app.core.config import get_settings
+from app.observability.tracing import build_run_config
 from app.db.base import SessionLocal
 from app.db.models import User, DeliveryPreference, Report
 from app.delivery.alerts import _fetch_market
 from app.delivery.change_digest import compute_change_digest
+from app.delivery.digest_dispatcher import digest_kind_for, run_digest
+from app.delivery.snapshots import latest_snapshot, save_snapshot
 from app.delivery.renderers import (
     render_change_digest_email,
     render_change_digest_telegram,
@@ -56,6 +59,15 @@ logger = logging.getLogger(__name__)
 
 _EMAIL_SUBJECT = "Your PortfolioPilot report"
 _DIGEST_SUBJECT = "Your PortfolioPilot update — what changed"
+# V29: subjects for Hebrew-language users.
+_SUBJECTS = {
+    "en": {"report": _EMAIL_SUBJECT, "digest": _DIGEST_SUBJECT},
+    "he": {"report": "דוח התיק שלך מ-PortfolioPilot", "digest": "מה השתנה בתיק שלך"},
+}
+
+
+def _subject(language: str | None, kind: str) -> str:
+    return _SUBJECTS.get(language or "en", _SUBJECTS["en"])[kind]
 
 
 class DeliveryError(Exception):
@@ -66,7 +78,9 @@ class DeliveryError(Exception):
     """
 
 
-async def deliver_for_user(user_id: str) -> dict:
+async def deliver_for_user(
+    user_id: str, *, stamp_last_sent: bool = True, scheduled: bool = False
+) -> dict:
     """Produce one report for the user and deliver it to each enabled channel.
 
     Returns {report_id, channels: {telegram?: "sent"|"failed: ...", email?: ...}}
@@ -87,11 +101,14 @@ async def deliver_for_user(user_id: str) -> dict:
             "portfolio": dict(user.portfolio.assets),
             "cost_basis": dict(user.portfolio.cost_basis or {}),
             "risk_profile": user.risk_profile,
+            "language": user.language or "en",  # V29
             "email": user.email,
             "chat_id": user.telegram_chat_id,
             "deliver_email": bool(pref.deliver_email),
             "deliver_telegram": bool(pref.deliver_telegram),
             "digest_mode": pref.digest_mode or "full",
+            "brief_weekday": pref.brief_weekday,
+            "timezone": pref.timezone,
         }
         # V23: the most recent archived report is the baseline a "changes_only"
         # digest diffs against (read here, inside the session).
@@ -103,25 +120,49 @@ async def deliver_for_user(user_id: str) -> dict:
         )
         ctx["prev_report"] = dict(latest.raw_result) if latest else None
         ctx["prev_generated_at"] = latest.generated_at if latest else None
+        # V28: the last snapshot (report OR digest) is the digest's baseline.
+        ctx["prev_snapshot"] = latest_snapshot(db, user_id)
     finally:
         db.close()
+
+    # V31: the daily pulse / weekly brief has its own graph and boundary. A
+    # manual run on a day with no scheduled message sends a pulse.
+    if ctx["digest_mode"] == "pulse_brief":
+        try:
+            weekday = datetime.now(ZoneInfo(ctx["timezone"])).weekday()
+        except Exception:  # noqa: BLE001
+            weekday = datetime.now(timezone.utc).weekday()
+        kind = digest_kind_for(weekday, ctx["brief_weekday"]) or "pulse"
+        return await run_digest(
+            user_id,
+            kind,
+            send=True,
+            stamp_last_sent=stamp_last_sent,
+            skip_quiet=scheduled,  # a quiet scheduled pulse sends nothing
+        )
 
     # V23: a "changes_only" preference sends a cheap, deterministic what-changed
     # digest (no graph, no LLM). The first-ever delivery has no prior report to
     # diff, so it falls through to a full report to establish the baseline.
-    if ctx["digest_mode"] == "changes_only" and ctx["prev_report"]:
+    if ctx["digest_mode"] == "changes_only" and (
+        ctx["prev_snapshot"] or ctx["prev_report"]
+    ):
         return await _deliver_change_digest(user_id, ctx)
 
     # 2. Run the graph once. It pauses at human_review (if any memories were
     #    proposed); we resume with NO approvals = read-only memory for an
     #    unattended run, and the checkpoint reaches END cleanly.
     report_id = str(uuid4())
-    config = {"configurable": {"thread_id": report_id}}
+    # V27: tracing + token/cost accounting ride in the config (tag "scheduled").
+    config, usage = build_run_config(
+        thread_id=report_id, user_id=user_id, run_kind="scheduled"
+    )
     initial_state = {
         "user_id": user_id,
         "portfolio": ctx["portfolio"],
         "cost_basis": ctx["cost_basis"],
         "risk_profile": ctx["risk_profile"],
+        "language": ctx["language"],
     }
     graph = graph_builder.graph  # dynamic read: the checkpointer-bound singleton
 
@@ -140,11 +181,18 @@ async def deliver_for_user(user_id: str) -> dict:
 
     if snapshot.next and "human_review" in snapshot.next:
         await graph.ainvoke(Command(resume={"approved_indices": []}), config=config)
+    usage.log_summary(report_id)
 
     payload = (
         final_report.model_dump(mode="json")
         if hasattr(final_report, "model_dump")
         else final_report
+    )
+
+    # V28: snapshot holdings + the prices this report was built on, so the next
+    # digest diffs against it.
+    save_snapshot(
+        user_id, ctx["portfolio"], values.get("market_data") or {}, source="report"
     )
 
     # 3. Archive so the scheduled report shows up in /history too (reuse #37).
@@ -164,7 +212,7 @@ async def deliver_for_user(user_id: str) -> dict:
             await asyncio.to_thread(
                 send_telegram_message,
                 ctx["chat_id"],
-                render_telegram_brief(payload, base_url),
+                render_telegram_brief(payload, base_url, lang=ctx["language"]),
             )
             channels["telegram"] = "sent"
         except Exception as exc:  # noqa: BLE001 — best-effort
@@ -178,8 +226,8 @@ async def deliver_for_user(user_id: str) -> dict:
             await asyncio.to_thread(
                 send_email,
                 ctx["email"],
-                _EMAIL_SUBJECT,
-                render_email_html(payload, base_url),
+                _subject(ctx["language"], "report"),
+                render_email_html(payload, base_url, lang=ctx["language"]),
             )
             channels["email"] = "sent"
         except Exception as exc:  # noqa: BLE001 — best-effort
@@ -210,7 +258,12 @@ async def _deliver_change_digest(user_id: str, ctx: dict) -> dict:
         prev_report=ctx["prev_report"],
         prev_generated_at=ctx["prev_generated_at"],
         market=market,
+        prev_snapshot=ctx["prev_snapshot"],
     )
+    # V28: this digest becomes the next one's baseline. Before V28 the baseline
+    # stayed on the last full report, so a week of daily digests kept reporting
+    # the whole week's change every day.
+    save_snapshot(user_id, ctx["portfolio"], market, source="digest")
     base_url = get_settings().public_app_base_url
     channels: dict = {}
 
@@ -219,7 +272,9 @@ async def _deliver_change_digest(user_id: str, ctx: dict) -> dict:
             await asyncio.to_thread(
                 send_telegram_message,
                 ctx["chat_id"],
-                render_change_digest_telegram(digest, base_url),
+                render_change_digest_telegram(
+                    digest, base_url, lang=ctx["language"]
+                ),
             )
             channels["telegram"] = "sent"
         except Exception as exc:  # noqa: BLE001 — best-effort per channel
@@ -231,8 +286,8 @@ async def _deliver_change_digest(user_id: str, ctx: dict) -> dict:
             await asyncio.to_thread(
                 send_email,
                 ctx["email"],
-                _DIGEST_SUBJECT,
-                render_change_digest_email(digest, base_url),
+                _subject(ctx["language"], "digest"),
+                render_change_digest_email(digest, base_url, lang=ctx["language"]),
             )
             channels["email"] = "sent"
         except Exception as exc:  # noqa: BLE001 — best-effort per channel
@@ -282,6 +337,12 @@ def _is_due(pref: DeliveryPreference, now: datetime) -> bool:
 
     last = pref.last_sent_at  # aware UTC, or None
 
+    # V31: pulse_brief ignores `cadence`: pulse Tue-Sat, brief on brief_weekday.
+    if (pref.digest_mode or "full") == "pulse_brief":
+        if digest_kind_for(now_local.weekday(), pref.brief_weekday) is None:
+            return False
+        return last is None or last < scheduled
+
     if pref.cadence == "weekly":
         if pref.weekday is None or now_local.weekday() != pref.weekday:
             return False
@@ -321,7 +382,7 @@ async def dispatch_due() -> dict:
     results: dict = {}
     for uid in due_ids:
         try:
-            results[uid] = await deliver_for_user(uid)
+            results[uid] = await deliver_for_user(uid, scheduled=True)
         except Exception as exc:  # noqa: BLE001 — one user can't sink the batch
             logger.exception("dispatch_due: delivery failed for %s", uid)
             results[uid] = {"error": str(exc)}

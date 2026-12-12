@@ -38,7 +38,9 @@ Cadence = Literal["daily", "every_n_days", "weekly"]
 
 # V23: what the scheduled send contains. "full" = the full AI report (run the
 # graph); "changes_only" = a lightweight what-changed-since-last-report digest.
-DigestMode = Literal["full", "changes_only"]
+# V31: "pulse_brief" = a short daily pulse (Tue-Sat) + a weekly brief on
+# brief_weekday, both from digest_graph. `cadence` is ignored in that mode.
+DigestMode = Literal["full", "changes_only", "pulse_brief"]
 
 
 class DeliveryPreferenceRequest(BaseModel):
@@ -82,7 +84,14 @@ class DeliveryPreferenceRequest(BaseModel):
     digest_mode: DigestMode = Field(
         default="full",
         description="'full' = the full AI report; 'changes_only' = a lightweight "
-        "what-changed-since-last-report digest (cheap, no graph run).",
+        "what-changed-since-last-report digest (cheap, no graph run); "
+        "'pulse_brief' = daily pulse Tue-Sat + weekly brief on brief_weekday.",
+    )
+    brief_weekday: int = Field(
+        default=6,
+        ge=0,
+        le=6,
+        description="Weekday of the weekly brief in 'pulse_brief' mode, 0=Mon .. 6=Sun.",
     )
 
     # ─── Threshold alerts (V18) ───
@@ -175,6 +184,7 @@ class DeliveryPreferenceResponse(BaseModel):
     timezone: str
     enabled: bool
     digest_mode: DigestMode = "full"  # V23
+    brief_weekday: int = 6  # V31
     # Threshold alerts (V18). alert_state is internal (evaluator-only) and not
     # surfaced here — the form only needs the master switch, the thresholds, and
     # the cooldown.

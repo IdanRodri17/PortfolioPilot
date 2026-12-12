@@ -74,7 +74,9 @@ from app.db.base import get_db, SessionLocal
 from app.db.models import User, Report
 from app.schemas.report import AdviceReview, GradedCall, ReportDiff, SentimentFlip
 from app.tools.stock_data import price_on
+from app.delivery.snapshots import save_snapshot
 import app.graph.builder as graph_builder
+from app.observability.tracing import build_run_config
 
 logger = logging.getLogger(__name__)
 
@@ -310,11 +312,18 @@ async def _report_event_stream(
     now, so every run must pass {"configurable": {"thread_id": ...}}. We reuse
     report_id as the thread_id, so the paused run and its archived report
     share one identifier.
+
+    V27: the config also carries the tracing callbacks (token/cost tracker,
+    plus Langfuse when configured). The usage summary is logged once the
+    report is complete.
     """
-    config = {"configurable": {"thread_id": report_id}}
+    config, usage = build_run_config(
+        thread_id=report_id, user_id=initial_state.get("user_id"), run_kind="manual"
+    )
     final_report = None
     guardrail_passed = None
     run_symbols: dict[str, str] = {}
+    market_data: dict = {}  # V28: captured from data_ingestion for the snapshot
 
     try:
         async for event in graph.astream_events(
@@ -340,6 +349,8 @@ async def _report_event_stream(
             elif kind == "on_chain_end":
                 output = event.get("data", {}).get("output")
                 if isinstance(output, dict):
+                    if name == "data_ingestion" and output.get("market_data"):
+                        market_data = output["market_data"]
                     if output.get("final_report") is not None:
                         final_report = output["final_report"]
                     if "guardrail_passed" in output:
@@ -377,12 +388,20 @@ async def _report_event_stream(
 
     try:
         _persist_report(report_id, initial_state["user_id"], payload, guardrail_passed)
+        save_snapshot(  # V28: baseline for the next what-changed digest
+            initial_state["user_id"],
+            initial_state["portfolio"],
+            market_data,
+            source="report",
+        )
     except Exception:  # noqa: BLE001 — never deny a result over a failed archive
         logger.exception(
             "Failed to persist report %s for %s",
             report_id,
             initial_state.get("user_id"),
         )
+
+    usage.log_summary(report_id)
 
     # Deliver the report whether or not memory review is pending — the report
     # is never held hostage to approval (design decision).
@@ -479,6 +498,7 @@ async def generate_report(
         "portfolio": user.portfolio.assets,
         "cost_basis": user.portfolio.cost_basis or {},
         "risk_profile": user.risk_profile,
+        "language": user.language or "en",  # V29
     }
     # Generated here so it can be reused as the V6 checkpointer thread_id
     # and returned to the client in report_complete.
@@ -513,7 +533,9 @@ class ResumeRequest(BaseModel):
     approved_indices: list[int] = Field(default_factory=list)
 
 
-async def _resume_event_stream(graph, thread_id: str, approved_indices: list[int]):
+async def _resume_event_stream(
+    graph, thread_id: str, approved_indices: list[int], user_id: str | None = None
+):
     """Resume a paused graph from its checkpoint and stream the result (V6).
 
     Uses ainvoke(Command(resume=...)) rather than astream_events: the resume
@@ -522,8 +544,11 @@ async def _resume_event_stream(graph, thread_id: str, approved_indices: list[int
     firehose (which is inconsistent across LangGraph versions). We synthesize
     the memory_saver status events around it and read what was saved from the
     returned final state.
+
+    V27: traced under the same session_id as the original run (thread_id is
+    the report_id), so the run and its resume sit together in Langfuse.
     """
-    config = {"configurable": {"thread_id": thread_id}}
+    config, _ = build_run_config(thread_id=thread_id, user_id=user_id, run_kind="resume")
 
     # Guard: only resume a run actually paused at human_review. An unknown or
     # already-finished thread_id makes Command(resume=...) misbehave; reject it.
@@ -570,15 +595,29 @@ async def resume_graph(
     payload: ResumeRequest,
     graph=Depends(get_graph),
     current_user: str = Depends(require_user),
+    db: Session = Depends(get_db),
 ) -> StreamingResponse:
     """Resume the memory-review interrupt for thread_id, streaming the rest.
 
     thread_id is the report_id from stream 1's human_input_required event.
     POST (not GET) because the approvals ride in the request body, so the
     client consumes this with fetch()+ReadableStream rather than EventSource.
+
+    V29: only the report's owner may resume it. The report row is persisted
+    before the human_input_required event, so it exists by the time a client
+    can know the thread_id. 404 (not 403) for someone else's thread, so the
+    endpoint doesn't confirm which report ids exist.
     """
+    report = db.get(Report, thread_id)
+    if report is None or report.user_id != current_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No paused memory review found for thread_id '{thread_id}'.",
+        )
     return StreamingResponse(
-        _resume_event_stream(graph, thread_id, payload.approved_indices),
+        _resume_event_stream(
+            graph, thread_id, payload.approved_indices, user_id=current_user
+        ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

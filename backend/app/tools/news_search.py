@@ -51,7 +51,7 @@ class NewsSearchError(Exception):
 _client = TavilyClient(api_key=get_settings().tavily_api_key)
 
 
-def fetch_news(symbol: str, max_results: int = 5) -> List[dict]:
+def fetch_news(symbol: str, max_results: int = 5, days: int = 7) -> List[dict]:
     """Fetch recent news snippets for a stock symbol.
 
     Args:
@@ -59,6 +59,8 @@ def fetch_news(symbol: str, max_results: int = 5) -> List[dict]:
         max_results: Maximum number of results to return. Tavily caps
             at 10; we use 5 to keep the downstream LLM prompt compact
             and credit usage modest.
+        days: Recency window. The report uses a week; the daily pulse (V31)
+            asks for the last 2 days so the "why it moved" line is about today.
 
     Returns:
         List of dicts shaped {"title": str, "content": str, "url": str}.
@@ -74,7 +76,7 @@ def fetch_news(symbol: str, max_results: int = 5) -> List[dict]:
         response = _client.search(
             query=query,
             topic="news",  # filters to news sources vs general web
-            days=7,  # one-week recency window for 24h-context sentiment
+            days=days,  # recency window (7 for the report, 2 for the daily pulse)
             max_results=max_results,
             search_depth="basic",  # "advanced" costs more credits; basic is fine here
         )

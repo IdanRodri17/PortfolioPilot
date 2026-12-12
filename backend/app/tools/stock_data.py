@@ -375,3 +375,96 @@ def price_on(symbol: str, on: date) -> float | None:
     if not symbol:
         return None
     return _price_on_cached(symbol, on.isoformat())
+
+
+# ─── Period changes + upcoming events (V31: daily pulse / weekly brief) ──────
+
+
+def _history_symbol(symbol: str) -> str:
+    """yfinance ticker for price HISTORY. CoinGecko's simple-price endpoint has
+    only a 24h change, so crypto history comes from yfinance's "BTC-USD" form."""
+    symbol = symbol.strip().upper()
+    return f"{symbol}-USD" if is_crypto(symbol) else symbol
+
+
+def change_from_history(closes, days: int) -> float | None:
+    """Percent change from the last close on/before (last date - days) to the
+    last close. `closes` is a date-indexed pandas Series. Pure; None when the
+    window isn't covered."""
+    closes = closes.dropna()
+    if len(closes) < 2:
+        return None
+    latest = float(closes.iloc[-1])
+    cutoff = closes.index[-1] - timedelta(days=days)
+    past = closes[closes.index <= cutoff]
+    if past.empty:
+        return None
+    base = float(past.iloc[-1])
+    if not base > 0:
+        return None
+    return round((latest - base) / base * 100, 2)
+
+
+def fetch_period_change(symbol: str, days: int = 7) -> float | None:
+    """Percent change over the last `days` calendar days (weekly brief, V31).
+
+    Works on native closes, so a TASE ticker's agorot/ILS units cancel out and
+    an index like ^TA125.TA works as is. Never raises: any failure is None and
+    the brief just leaves that line out.
+    """
+    try:
+        hist = yf.Ticker(_history_symbol(symbol)).history(period="1mo")
+    except Exception:  # noqa: BLE001 — network, rate limit, unknown ticker
+        return None
+    if hist is None or hist.empty or "Close" not in hist:
+        return None
+    return change_from_history(hist["Close"], days)
+
+
+_EVENT_KEYS = (("Earnings Date", "earnings"), ("Ex-Dividend Date", "ex_dividend"))
+
+
+def events_from_calendar(
+    calendar, symbol: str, today: date, within_days: int
+) -> list[dict]:
+    """Earnings / ex-dividend dates from a yfinance `.calendar` dict that fall in
+    [today, today + within_days]. Pure, so the date window is testable."""
+    if not isinstance(calendar, dict):
+        return []
+    end = today + timedelta(days=within_days)
+    out: list[dict] = []
+    for key, kind in _EVENT_KEYS:
+        raw = calendar.get(key)
+        values = raw if isinstance(raw, (list, tuple)) else [raw]
+        for v in values:
+            d = v.date() if hasattr(v, "date") and callable(v.date) else v
+            if isinstance(d, date) and today <= d <= end:
+                out.append({"symbol": symbol, "type": kind, "date": d.isoformat()})
+                break  # one date per kind is enough (earnings often lists a range)
+    return out
+
+
+@lru_cache(maxsize=512)
+def _calendar_cached(symbol: str, iso_day: str):
+    """One `.calendar` lookup per symbol per day (it's slow and rate-limited)."""
+    try:
+        return yf.Ticker(symbol).calendar
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def upcoming_events(symbol: str, today: date, within_days: int) -> list[dict]:
+    """Earnings and ex-dividend dates coming up for a stock. Never raises; crypto
+    and anything yfinance can't answer give []."""
+    symbol = symbol.strip().upper()
+    if not symbol or is_crypto(symbol):
+        return []
+    return events_from_calendar(
+        _calendar_cached(symbol, today.isoformat()), symbol, today, within_days
+    )
+
+
+def fx_rate_is_live() -> bool:
+    """False when the USD->ILS rate is the hardcoded fallback (the live fetch
+    failed), so the pulse can leave out a shekel figure it can't vouch for."""
+    return _ils_per_usd() != _FX_FALLBACK

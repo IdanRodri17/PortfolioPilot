@@ -36,6 +36,8 @@ class Settings(BaseSettings):
         V2: + DATABASE_URL (Postgres).
         V3: + TAVILY_API_KEY, + OPENAI_MODEL_SYNTHESIZER upgraded to gpt-4o.
         V7: + TELEGRAM_BOT_TOKEN, RESEND_API_KEY, FROM_EMAIL, PUBLIC_APP_BASE_URL, DUE_CHECK_INTERVAL_MINUTES (delivery + scheduler).
+        V27: + LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY / LANGFUSE_BASE_URL (optional tracing).
+        V31: + OPENAI_MODEL_DIGEST (daily pulse / weekly brief writer).
     """
 
     model_config = SettingsConfigDict(
@@ -52,11 +54,21 @@ class Settings(BaseSettings):
 
     # ─── Optional with defaults ───
     openai_model_synthesizer: str = "gpt-4o-mini"
+    # V31: the small model that phrases the daily pulse / weekly brief. It only
+    # writes words; every number is computed in Python.
+    openai_model_digest: str = "gpt-4o-mini"
     telegram_bot_token: str | None = None
+    # V29: the bot's @username (without the @). Optional; when set, the link-code
+    # endpoint also returns a t.me deep link that pre-fills "/start CODE".
+    telegram_bot_username: str | None = None
     resend_api_key: str | None = None
     from_email: str = "PortfolioPilot <onboarding@resend.dev>"
     public_app_base_url: str = "http://localhost:3000"
     due_check_interval_minutes: int = 10
+    # V30: shared secret for an EXTERNAL cron hitting POST /api/run-due-deliveries
+    # (sent as the X-Cron-Secret header). Unset = the HTTP trigger is off; the
+    # in-process scheduler calls dispatch_due() directly and never needs it.
+    cron_secret: str | None = None
     # V9: shared secret for verifying the frontend-minted API token (HS256) —
     # the SAME value as the frontend's AUTH_SECRET. Optional so the app still
     # boots without it; the auth dependency 500s if a guarded route is hit while
@@ -66,6 +78,12 @@ class Settings(BaseSettings):
     # as Israeli-market context in the report; left unset by default so the line
     # only appears when configured.
     bank_of_israel_rate: float | None = None
+    # V27: optional Langfuse tracing. Both keys set => every graph run is traced.
+    # The langfuse SDK reads these (and LANGFUSE_BASE_URL) from os.environ
+    # itself; they're declared here so "is tracing on?" has one typed answer.
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_base_url: str | None = None
 
 
 @lru_cache

@@ -62,6 +62,15 @@ _BANNED_PHRASES = (
     "cannot lose",
     "no risk",
     "sure thing",
+    # V29: the same overpromises in Hebrew, for reports written in Hebrew.
+    "תשואה מובטחת",
+    "רווח מובטח",
+    "רווחים מובטחים",
+    "ללא סיכון",
+    "בלי סיכון",
+    "אין סיכון",
+    "אי אפשר להפסיד",
+    "בטוח ב-100%",
 )
 
 

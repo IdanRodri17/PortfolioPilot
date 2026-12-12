@@ -34,7 +34,7 @@ import { AdviceReportCard } from "@/components/AdviceReportCard";
 import { ReportChat } from "@/components/ReportChat";
 import { displayMoney } from "@/lib/money";
 import { useBaseCurrency } from "@/lib/useBaseCurrency";
-import { getFxRate } from "@/lib/api";
+import { getFxRate, shareReport } from "@/lib/api";
 
 function formatPercent(value: number): string {
   const sign = value > 0 ? "+" : "";
@@ -102,7 +102,7 @@ function RecommendationRow({ rec }: { rec: RebalancingRecommendation }) {
             ({formatPercent(rec.target_change_pct)})
           </span>
         </p>
-        <p className="mt-1 text-sm leading-relaxed text-muted">{rec.rationale}</p>
+        <p dir="auto" className="mt-1 text-sm leading-relaxed text-muted">{rec.rationale}</p>
       </div>
     </div>
   );
@@ -205,6 +205,7 @@ export function FinalReportView({
   narrativeStreaming?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
   const [base, setBase] = useBaseCurrency();
   const [ilsPerUsd, setIlsPerUsd] = useState<number | null>(null);
 
@@ -219,8 +220,18 @@ export function FinalReportView({
     };
   }, []);
 
-  function shareLink() {
+  async function shareLink() {
     if (!reportId) return;
+    setShareFailed(false);
+    // V30: reports are private by default; sharing turns the public link on
+    // first, so the copied link actually opens for whoever receives it.
+    try {
+      await shareReport(reportId);
+    } catch {
+      setShareFailed(true);
+      setTimeout(() => setShareFailed(false), 3000);
+      return;
+    }
     const url = `${window.location.origin}/r/${reportId}`;
     void navigator.clipboard?.writeText(url).then(
       () => {
@@ -283,8 +294,8 @@ export function FinalReportView({
           </button>
         </div>
         {reportId && (
-          <button onClick={shareLink} className={toolBtn}>
-            {copied ? "Link copied" : "Share"}
+          <button onClick={() => void shareLink()} className={toolBtn}>
+            {shareFailed ? "Couldn't share" : copied ? "Link copied" : "Share"}
           </button>
         )}
         <button onClick={() => window.print()} className={toolBtn}>
@@ -422,6 +433,7 @@ export function FinalReportView({
             i === 0 ? (
               <p
                 key={i}
+                dir="auto"
                 className="font-serif text-[17px] leading-relaxed text-ink-soft"
               >
                 {p}
@@ -432,7 +444,7 @@ export function FinalReportView({
                 )}
               </p>
             ) : (
-              <p key={i} className="text-sm leading-relaxed text-muted">
+              <p key={i} dir="auto" className="text-sm leading-relaxed text-muted">
                 {p}
                 {liveNarrative && i === narrativeParagraphs.length - 1 && (
                   <span className="no-print ml-0.5 inline-block animate-pulse text-forest">

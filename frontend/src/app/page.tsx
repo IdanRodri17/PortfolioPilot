@@ -84,6 +84,9 @@ export default function DashboardPage() {
               <Link href="/portfolio" className="text-forest transition-colors hover:text-forest-deep">
                 Edit portfolio
               </Link>
+              <Link href="/finance" className="text-label transition-colors hover:text-ink">
+                Household finance
+              </Link>
               <Link href="/history" className="text-label transition-colors hover:text-ink">
                 History
               </Link>

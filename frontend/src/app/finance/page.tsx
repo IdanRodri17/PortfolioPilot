@@ -1,0 +1,1001 @@
+"use client";
+
+/**
+ * /finance — household finance dashboard (V32).
+ *
+ * Pensions, keren hishtalmut, kupot gemel and insurances for the household
+ * (each member's data kept separate), plus tax-year facts that drive the
+ * Form 106 / tax-refund / tax-coordination reminders. Data comes in by file
+ * upload (pension clearing house Excel/XML, Har HaBituach Excel, or our CSV
+ * template): upload → preview (editable) → save. All numbers are computed in
+ * the backend in plain Python; this page only renders them.
+ */
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useUserId } from "@/lib/useUserId";
+import {
+  addAccount,
+  addMember,
+  commitImport,
+  deleteAccount,
+  deleteMember,
+  deletePolicy,
+  downloadTemplate,
+  getHousehold,
+  inviteMember,
+  joinHousehold,
+  leaveHousehold,
+  previewImport,
+  putTaxYear,
+  sendRemindersNow,
+} from "@/lib/financeApi";
+import type {
+  FinanceMember,
+  Household,
+  ImportPreview,
+  InsurancePolicy,
+  RefundStatus,
+  SavingsAccount,
+  SavingsKind,
+  TaxYearFacts,
+} from "@/lib/financeApi";
+
+const KIND_LABELS: Record<SavingsKind, string> = {
+  pension: "קרן פנסיה",
+  hishtalmut: "קרן השתלמות",
+  gemel: "קופת גמל",
+  gemel_invest: "גמל להשקעה",
+  managers_insurance: "ביטוח מנהלים",
+  other: "אחר",
+};
+
+const REFUND_LABELS: Record<RefundStatus, string> = {
+  not_started: "עוד לא הוגש",
+  filed: "הוגש, מחכים",
+  received: "התקבל",
+  not_needed: "לא צריך",
+};
+
+const PERIOD_LABELS: Record<string, string> = {
+  monthly: "חודשי",
+  annual: "שנתי",
+  one_time: "חד פעמי",
+};
+
+const nis = (n: number | null | undefined) =>
+  n == null ? "—" : `₪${Math.round(n).toLocaleString("he-IL")}`;
+const pct = (n: number | null | undefined) => (n == null ? "—" : `${n.toFixed(2)}%`);
+const d = (s: string | null | undefined) =>
+  s ? new Date(s).toLocaleDateString("he-IL") : "—";
+
+const SECTION = "rounded-[4px] border border-line bg-card p-5";
+const H2 = "mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint";
+const BTN =
+  "rounded-[3px] border border-line bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest disabled:opacity-50";
+const BTN_PRIMARY =
+  "rounded-[3px] bg-forest px-3 py-1.5 text-sm text-white transition-opacity hover:opacity-90 disabled:opacity-50";
+const INPUT = "rounded-[3px] border border-line bg-inset px-2 py-1 text-sm text-ink";
+
+export default function FinancePage() {
+  const { userId } = useUserId();
+  const [h, setH] = useState<Household | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [memberFilter, setMemberFilter] = useState<number | "all">("all");
+
+  const reload = useCallback(async () => {
+    try {
+      setH(await getHousehold());
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    getHousehold()
+      .then((data) => {
+        if (!cancelled) setH(data);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const run = useCallback(
+    async (fn: () => Promise<unknown>, ok?: string) => {
+      try {
+        await fn();
+        if (ok) setNotice(ok);
+        setError(null);
+        await reload();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    },
+    [reload],
+  );
+
+  const memberName = useMemo(() => {
+    const m = new Map<number, string>();
+    h?.members.forEach((x) => m.set(x.id, x.display_name));
+    return m;
+  }, [h]);
+
+  const shown = <T extends { member_id?: number }>(rows: T[]) =>
+    memberFilter === "all" ? rows : rows.filter((r) => r.member_id === memberFilter);
+
+  return (
+    <main dir="rtl" className="min-h-screen bg-backdrop text-ink">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+        <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="font-serif text-2xl font-medium">הכסף של הבית</h1>
+            <p className="mt-1 text-sm text-muted">
+              פנסיה, השתלמות, גמל, ביטוחים ותזכורות מס. הנתונים נשמרים רק אצלכם.
+            </p>
+          </div>
+          <Link href="/" className="text-sm text-label hover:text-ink">
+            ← חזרה לדשבורד
+          </Link>
+        </header>
+
+        {error && (
+          <p className="rounded-[3px] bg-wash-neg px-3 py-2 text-sm text-terracotta">{error}</p>
+        )}
+        {notice && (
+          <p className="rounded-[3px] bg-wash-pos px-3 py-2 text-sm text-forest">{notice}</p>
+        )}
+
+        {!h ? (
+          <p className="text-sm text-muted">טוען…</p>
+        ) : (
+          <>
+            <Totals h={h} memberFilter={memberFilter} setMemberFilter={setMemberFilter} />
+            <Reminders h={h} memberName={memberName} run={run} />
+            <Flags h={h} memberName={memberName} />
+            <Accounts
+              rows={shown(h.accounts)}
+              memberName={memberName}
+              onDelete={(id) => run(() => deleteAccount(id), "החשבון נמחק")}
+            />
+            <Policies
+              rows={shown(h.policies)}
+              memberName={memberName}
+              onDelete={(id) => run(() => deletePolicy(id), "הפוליסה נמחקה")}
+            />
+            <ImportPanel members={h.members} run={run} />
+            <ManualAccount members={h.members} run={run} />
+            <TaxYears h={h} run={run} />
+            <MembersPanel h={h} run={run} />
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
+
+// ─── totals ────────────────────────────────────────────────────────────────
+
+function Totals({
+  h,
+  memberFilter,
+  setMemberFilter,
+}: {
+  h: Household;
+  memberFilter: number | "all";
+  setMemberFilter: (v: number | "all") => void;
+}) {
+  const s =
+    memberFilter === "all"
+      ? h.summary.household
+      : h.summary.members.find((m) => m.member_id === memberFilter) ?? h.summary.household;
+  const kinds = Object.entries(s.by_kind).filter(([, v]) => (v ?? 0) > 0) as [SavingsKind, number][];
+  return (
+    <section className={SECTION}>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <FilterChip active={memberFilter === "all"} onClick={() => setMemberFilter("all")}>
+          כל הבית
+        </FilterChip>
+        {h.members.map((m) => (
+          <FilterChip key={m.id} active={memberFilter === m.id} onClick={() => setMemberFilter(m.id)}>
+            {m.display_name}
+          </FilterChip>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Stat label="סך החיסכון" value={nis(s.savings_total_ils)} />
+        <Stat label="הפקדות בחודש" value={nis(s.monthly_deposits_ils)} />
+        <Stat label="פרמיות ביטוח בחודש" value={nis(s.monthly_premiums_ils)} />
+        <Stat
+          label="שינוי מהייבוא הקודם"
+          value={s.growth_known ? nis(s.growth_ils) : "—"}
+          tone={s.growth_known ? (s.growth_ils >= 0 ? "pos" : "neg") : undefined}
+        />
+      </div>
+      {kinds.length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
+          {kinds.map(([k, v]) => (
+            <span key={k}>
+              {KIND_LABELS[k] ?? k}: <span className="text-ink">{nis(v)}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function FilterChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`rounded-full border px-3 py-1 text-sm ${
+        active ? "border-forest bg-wash-pos text-forest" : "border-line text-label hover:text-ink"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: "pos" | "neg" }) {
+  return (
+    <div>
+      <div className="text-xs text-faint">{label}</div>
+      <div
+        className={`mt-1 font-serif text-xl ${
+          tone === "pos" ? "text-forest" : tone === "neg" ? "text-terracotta" : "text-ink"
+        }`}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
+// ─── reminders & flags ─────────────────────────────────────────────────────
+
+function Reminders({
+  h,
+  memberName,
+  run,
+}: {
+  h: Household;
+  memberName: Map<number, string>;
+  run: Run;
+}) {
+  return (
+    <section className={SECTION}>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className={H2 + " mb-0"}>תזכורות פתוחות</h2>
+        <button
+          className={BTN}
+          onClick={() =>
+            run(async () => {
+              const r = await sendRemindersNow();
+              if (r.due === 0) throw new Error("אין כרגע תזכורת חדשה לשלוח (כל מה שפתוח כבר נשלח).");
+              const ok = Object.values(r.sent).some((ch) => Object.values(ch).includes("sent"));
+              if (!ok)
+                throw new Error(
+                  "לא נשלח כלום: צריך להפעיל טלגרם או מייל בהגדרות (Settings), ואז לנסות שוב.",
+                );
+            }, "נשלח בטלגרם או במייל לפי ההגדרות")
+          }
+        >
+          שלח עכשיו
+        </button>
+      </div>
+      {h.reminders.length === 0 ? (
+        <p className="text-sm text-muted">אין כרגע משהו שמחכה לכם.</p>
+      ) : (
+        <ul className="space-y-3">
+          {h.reminders.map((r) => (
+            <li key={r.key} className="border-r-2 border-ochre pr-3">
+              <div className="text-sm font-medium">
+                {r.title_he}
+                {r.member_id != null && (
+                  <span className="mr-2 text-xs text-faint">({memberName.get(r.member_id)})</span>
+                )}
+              </div>
+              <div className="mt-0.5 whitespace-pre-line text-sm text-muted">{r.body_he}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Flags({ h, memberName }: { h: Household; memberName: Map<number, string> }) {
+  if (h.flags.length === 0) return null;
+  return (
+    <section className={SECTION}>
+      <h2 className={H2}>שווה לבדוק</h2>
+      <ul className="space-y-2 text-sm">
+        {h.flags.map((f, i) => (
+          <li key={`${f.code}-${f.ref}-${i}`} className="flex gap-2">
+            <span className={f.level === "warn" ? "text-terracotta" : "text-ochre"}>●</span>
+            <span>
+              {f.text_he}
+              <span className="mr-2 text-xs text-faint">({memberName.get(f.member_id)})</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ─── tables ────────────────────────────────────────────────────────────────
+
+function Accounts({
+  rows,
+  memberName,
+  onDelete,
+}: {
+  rows: SavingsAccount[];
+  memberName: Map<number, string>;
+  onDelete: (id: number) => void;
+}) {
+  return (
+    <section className={SECTION}>
+      <h2 className={H2}>חסכונות ({rows.length})</h2>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted">עוד אין נתונים. אפשר לייבא קובץ מהמסלקה הפנסיונית למטה.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-xs text-faint">
+              <tr className="border-b border-line">
+                <Th>של מי</Th>
+                <Th>סוג</Th>
+                <Th>חברה</Th>
+                <Th>מסלול</Th>
+                <Th>יתרה</Th>
+                <Th>נכון ל</Th>
+                <Th>הפקדה חודשית</Th>
+                <Th>ד&quot;נ מהפקדה</Th>
+                <Th>ד&quot;נ מצבירה</Th>
+                <Th>פתוח מ</Th>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((a) => (
+                <tr key={a.id} className="border-b border-line/60">
+                  <Td>{memberName.get(a.member_id ?? -1)}</Td>
+                  <Td>
+                    {KIND_LABELS[a.kind] ?? a.kind}
+                    {a.is_active === false && <span className="mr-1 text-xs text-ochre">(לא פעיל)</span>}
+                  </Td>
+                  <Td>
+                    {a.provider}
+                    {a.account_ref && <span className="mr-1 text-xs text-faint">{a.account_ref}</span>}
+                  </Td>
+                  <Td>{a.track_name ?? a.plan_name ?? "—"}</Td>
+                  <Td>{nis(a.balance_ils)}</Td>
+                  <Td>{d(a.balance_date)}</Td>
+                  <Td>{nis(a.monthly_deposit_ils)}</Td>
+                  <Td>{pct(a.fee_deposit_pct)}</Td>
+                  <Td>{pct(a.fee_balance_pct)}</Td>
+                  <Td>{d(a.opened_date)}</Td>
+                  <Td>
+                    <DeleteButton onConfirm={() => a.id != null && onDelete(a.id)} />
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Policies({
+  rows,
+  memberName,
+  onDelete,
+}: {
+  rows: InsurancePolicy[];
+  memberName: Map<number, string>;
+  onDelete: (id: number) => void;
+}) {
+  return (
+    <section className={SECTION}>
+      <h2 className={H2}>ביטוחים ({rows.length})</h2>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted">עוד אין נתונים. אפשר לייבא את קובץ האקסל מהר הביטוח למטה.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-xs text-faint">
+              <tr className="border-b border-line">
+                <Th>של מי</Th>
+                <Th>ענף</Th>
+                <Th>סוג</Th>
+                <Th>חברה</Th>
+                <Th>פרמיה</Th>
+                <Th>תקופה</Th>
+                <Th>עד</Th>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((p) => (
+                <tr key={p.id} className="border-b border-line/60">
+                  <Td>{memberName.get(p.member_id ?? -1)}</Td>
+                  <Td>{[p.main_branch, p.sub_branch].filter(Boolean).join(" / ") || "—"}</Td>
+                  <Td>{p.product_type ?? "—"}</Td>
+                  <Td>
+                    {p.provider}
+                    {p.policy_ref && <span className="mr-1 text-xs text-faint">{p.policy_ref}</span>}
+                  </Td>
+                  <Td>{nis(p.premium_ils)}</Td>
+                  <Td>{p.premium_period ? PERIOD_LABELS[p.premium_period] : "—"}</Td>
+                  <Td>{d(p.end_date)}</Td>
+                  <Td>
+                    <DeleteButton onConfirm={() => p.id != null && onDelete(p.id)} />
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const Th = ({ children }: { children?: React.ReactNode }) => (
+  <th className="px-2 py-2 text-right font-medium">{children}</th>
+);
+const Td = ({ children }: { children?: React.ReactNode }) => (
+  <td className="whitespace-nowrap px-2 py-2">{children}</td>
+);
+
+function DeleteButton({ onConfirm }: { onConfirm: () => void }) {
+  return (
+    <button
+      className="text-xs text-faint hover:text-terracotta"
+      onClick={() => {
+        if (window.confirm("למחוק את השורה?")) onConfirm();
+      }}
+    >
+      מחק
+    </button>
+  );
+}
+
+// ─── import ────────────────────────────────────────────────────────────────
+
+function ImportPanel({ members, run }: { members: FinanceMember[]; run: Run }) {
+  const [picked, setMemberId] = useState<number | null>(null);
+  const memberId = picked ?? members[0]?.id ?? null;
+  const [hint, setHint] = useState<"" | "savings" | "insurance">("");
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [include, setInclude] = useState<boolean[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [counts, setCounts] = useState<string | null>(null);
+
+  async function onFile(f: File | undefined) {
+    if (!f || memberId == null) return;
+    setBusy(true);
+    setErr(null);
+    setPreview(null);
+    try {
+      const p = await previewImport(memberId, f, hint || undefined);
+      setPreview(p);
+      setInclude(p.rows.map(() => true));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    if (!preview || memberId == null) return;
+    const rows = preview.rows.filter((_, i) => include[i]);
+    setBusy(true);
+    await run(async () => {
+      const r = await commitImport(memberId, preview.kind, rows);
+      setNotice(r);
+      setPreview(null);
+    });
+    setBusy(false);
+  }
+  function setNotice(r: { created: number; updated: number }) {
+    setCounts(`נשמר: ${r.created} חדשים, ${r.updated} עודכנו`);
+  }
+
+  return (
+    <section className={SECTION}>
+      <h2 className={H2}>ייבוא קובץ</h2>
+      <p className="mb-3 text-sm text-muted">
+        מהמסלקה הפנסיונית: את קובץ ה-Excel או את קובץ ה-XML מתוך ה-ZIP. מהר הביטוח: הקובץ של
+        &quot;ייצוא לאקסל&quot;. מספר ת&quot;ז לא נשמר, ומספרי פוליסה נשמרים רק עם 4 ספרות אחרונות.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="text-sm">
+          של מי:{" "}
+          <select
+            className={INPUT}
+            value={memberId ?? ""}
+            onChange={(e) => setMemberId(Number(e.target.value))}
+          >
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.display_name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          סוג:{" "}
+          <select
+            className={INPUT}
+            value={hint}
+            onChange={(e) => setHint(e.target.value as typeof hint)}
+          >
+            <option value="">זיהוי אוטומטי</option>
+            <option value="savings">חסכונות (מסלקה)</option>
+            <option value="insurance">ביטוחים (הר הביטוח)</option>
+          </select>
+        </label>
+        <input
+          type="file"
+          accept=".xlsx,.xls,.csv,.xml,.html,.htm"
+          disabled={busy || memberId == null}
+          onChange={(e) => {
+            void onFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+          className="text-sm"
+        />
+        <button className={BTN} onClick={() => run(() => downloadTemplate("savings"))}>
+          תבנית חסכונות
+        </button>
+        <button className={BTN} onClick={() => run(() => downloadTemplate("insurance"))}>
+          תבנית ביטוחים
+        </button>
+      </div>
+      {err && <p className="mt-3 text-sm text-terracotta">{err}</p>}
+      {counts && !preview && <p className="mt-3 text-sm text-forest">{counts}</p>}
+
+      {preview && (
+        <div className="mt-4 space-y-3">
+          <p className="text-sm">
+            נמצאו {preview.rows.length} שורות של {preview.kind === "savings" ? "חסכונות" : "ביטוחים"}.
+            סמנו מה לשמור:
+          </p>
+          {preview.warnings.length > 0 && (
+            <ul className="list-disc pr-5 text-sm text-ochre">
+              {preview.warnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          )}
+          <ul className="max-h-80 space-y-1 overflow-y-auto text-sm">
+            {preview.rows.map((r, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={include[i] ?? false}
+                  onChange={(e) =>
+                    setInclude((prev) => prev.map((v, j) => (j === i ? e.target.checked : v)))
+                  }
+                />
+                <PreviewRow row={r} kind={preview.kind} />
+              </li>
+            ))}
+          </ul>
+          <div className="flex gap-2">
+            <button className={BTN_PRIMARY} disabled={busy} onClick={() => void save()}>
+              שמור
+            </button>
+            <button className={BTN} onClick={() => setPreview(null)}>
+              ביטול
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PreviewRow({ row, kind }: { row: SavingsAccount | InsurancePolicy; kind: string }) {
+  if (kind === "savings") {
+    const a = row as SavingsAccount;
+    return (
+      <span>
+        {KIND_LABELS[a.kind] ?? a.kind} · {a.provider} {a.account_ref ?? ""} · {nis(a.balance_ils)}
+        {a.fee_balance_pct != null && ` · ד"נ ${pct(a.fee_balance_pct)}`}
+      </span>
+    );
+  }
+  const p = row as InsurancePolicy;
+  return (
+    <span>
+      {[p.main_branch, p.product_type].filter(Boolean).join(" / ")} · {p.provider} ·{" "}
+      {nis(p.premium_ils)} {p.premium_period ? PERIOD_LABELS[p.premium_period] : ""}
+    </span>
+  );
+}
+
+// ─── manual account ────────────────────────────────────────────────────────
+
+function ManualAccount({ members, run }: { members: FinanceMember[]; run: Run }) {
+  const [open, setOpen] = useState(false);
+  const [memberId, setMemberId] = useState<number | null>(members[0]?.id ?? null);
+  const [a, setA] = useState<SavingsAccount>({ kind: "hishtalmut", provider: "" });
+  const num = (v: string) => (v === "" ? null : Number(v));
+
+  if (!open)
+    return (
+      <button className={BTN} onClick={() => setOpen(true)}>
+        + הוספת חשבון ידנית
+      </button>
+    );
+  return (
+    <section className={SECTION}>
+      <h2 className={H2}>הוספת חשבון ידנית</h2>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Field label="של מי">
+          <select
+            className={INPUT}
+            value={memberId ?? ""}
+            onChange={(e) => setMemberId(Number(e.target.value))}
+          >
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.display_name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="סוג">
+          <select
+            className={INPUT}
+            value={a.kind}
+            onChange={(e) => setA({ ...a, kind: e.target.value as SavingsKind })}
+          >
+            {Object.entries(KIND_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="חברה">
+          <input className={INPUT} value={a.provider} onChange={(e) => setA({ ...a, provider: e.target.value })} />
+        </Field>
+        <Field label="יתרה (₪)">
+          <input className={INPUT} type="number" onChange={(e) => setA({ ...a, balance_ils: num(e.target.value) })} />
+        </Field>
+        <Field label="נכון לתאריך">
+          <input className={INPUT} type="date" onChange={(e) => setA({ ...a, balance_date: e.target.value || null })} />
+        </Field>
+        <Field label="הפקדה חודשית (₪)">
+          <input
+            className={INPUT}
+            type="number"
+            onChange={(e) => setA({ ...a, monthly_deposit_ils: num(e.target.value) })}
+          />
+        </Field>
+        <Field label="דמי ניהול מהפקדה (%)">
+          <input
+            className={INPUT}
+            type="number"
+            step="0.01"
+            onChange={(e) => setA({ ...a, fee_deposit_pct: num(e.target.value) })}
+          />
+        </Field>
+        <Field label="דמי ניהול מצבירה (%)">
+          <input
+            className={INPUT}
+            type="number"
+            step="0.01"
+            onChange={(e) => setA({ ...a, fee_balance_pct: num(e.target.value) })}
+          />
+        </Field>
+        <Field label="תאריך פתיחה">
+          <input className={INPUT} type="date" onChange={(e) => setA({ ...a, opened_date: e.target.value || null })} />
+        </Field>
+      </div>
+      <div className="mt-4 flex gap-2">
+        <button
+          className={BTN_PRIMARY}
+          disabled={!a.provider || memberId == null}
+          onClick={() =>
+            run(async () => {
+              await addAccount(memberId as number, a);
+              setOpen(false);
+              setA({ kind: "hishtalmut", provider: "" });
+            }, "החשבון נוסף")
+          }
+        >
+          הוסף
+        </button>
+        <button className={BTN} onClick={() => setOpen(false)}>
+          ביטול
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      <span className="text-xs text-faint">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+// ─── tax years ─────────────────────────────────────────────────────────────
+
+function TaxYears({ h, run }: { h: Household; run: Run }) {
+  const thisYear = Number(h.today.slice(0, 4));
+  const [year, setYear] = useState(thisYear - 1);
+  return (
+    <section className={SECTION}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className={H2 + " mb-0"}>מס: מה קרה בשנה</h2>
+        <select className={INPUT} value={year} onChange={(e) => setYear(Number(e.target.value))}>
+          {[0, 1, 2, 3, 4, 5, 6].map((k) => (
+            <option key={k} value={thisYear - k}>
+              {thisYear - k}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="mb-4 text-sm text-muted">
+        מה שתמלאו כאן קובע אילו תזכורות יגיעו: תיאום מס כשיש יותר ממעסיק אחד, וחישוב החזר מס כשיש
+        סיבה טובה (החלפת עבודה, חודשים בלי עבודה, מילואים).
+      </p>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {h.members.map((m) => (
+          <TaxYearForm
+            key={`${m.id}-${year}`}
+            member={m}
+            year={year}
+            initial={h.tax_years.find((t) => t.member_id === m.id && t.year === year)}
+            run={run}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function TaxYearForm({
+  member,
+  year,
+  initial,
+  run,
+}: {
+  member: FinanceMember;
+  year: number;
+  initial?: TaxYearFacts;
+  run: Run;
+}) {
+  const [f, setF] = useState<TaxYearFacts>(initial ?? { refund_status: "not_started" });
+  const num = (v: string) => (v === "" ? null : Number(v));
+  const tri = (v: boolean | null | undefined) => (v == null ? "" : v ? "yes" : "no");
+  const fromTri = (v: string) => (v === "" ? null : v === "yes");
+
+  return (
+    <div className="rounded-[3px] border border-line p-4">
+      <div className="mb-3 text-sm font-medium">{member.display_name}</div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="כמה מעסיקים במקביל">
+          <input
+            className={INPUT}
+            type="number"
+            min={0}
+            value={f.employers_count ?? ""}
+            onChange={(e) => setF({ ...f, employers_count: num(e.target.value) })}
+          />
+        </Field>
+        <Field label="תיאום מס בוצע">
+          <select
+            className={INPUT}
+            value={tri(f.coordination_done)}
+            onChange={(e) => setF({ ...f, coordination_done: fromTri(e.target.value) })}
+          >
+            <option value="">לא ידוע</option>
+            <option value="yes">כן</option>
+            <option value="no">לא</option>
+          </select>
+        </Field>
+        <Field label="החלפתי עבודה">
+          <select
+            className={INPUT}
+            value={tri(f.changed_job)}
+            onChange={(e) => setF({ ...f, changed_job: fromTri(e.target.value) })}
+          >
+            <option value="">לא ידוע</option>
+            <option value="yes">כן</option>
+            <option value="no">לא</option>
+          </select>
+        </Field>
+        <Field label="חודשים בלי עבודה">
+          <input
+            className={INPUT}
+            type="number"
+            min={0}
+            max={12}
+            value={f.months_without_work ?? ""}
+            onChange={(e) => setF({ ...f, months_without_work: num(e.target.value) })}
+          />
+        </Field>
+        <Field label="ימי מילואים קרביים">
+          <input
+            className={INPUT}
+            type="number"
+            min={0}
+            value={f.reserve_combat_days ?? ""}
+            onChange={(e) => setF({ ...f, reserve_combat_days: num(e.target.value) })}
+          />
+        </Field>
+        <Field label="טופס 106 התקבל">
+          <select
+            className={INPUT}
+            value={tri(f.forms_106_received)}
+            onChange={(e) => setF({ ...f, forms_106_received: fromTri(e.target.value) })}
+          >
+            <option value="">לא ידוע</option>
+            <option value="yes">כן</option>
+            <option value="no">לא</option>
+          </select>
+        </Field>
+        <Field label="החזר מס">
+          <select
+            className={INPUT}
+            value={f.refund_status}
+            onChange={(e) => setF({ ...f, refund_status: e.target.value as RefundStatus })}
+          >
+            {Object.entries(REFUND_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <button
+        className={BTN_PRIMARY + " mt-3"}
+        onClick={() => run(() => putTaxYear(member.id, year, f), `נשמר ל-${year}`)}
+      >
+        שמור
+      </button>
+    </div>
+  );
+}
+
+// ─── members ───────────────────────────────────────────────────────────────
+
+function MembersPanel({ h, run }: { h: Household; run: Run }) {
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [invite, setInvite] = useState<{ member: string; code: string } | null>(null);
+
+  return (
+    <section className={SECTION}>
+      <h2 className={H2}>מי בבית</h2>
+      <ul className="mb-4 space-y-2 text-sm">
+        {h.members.map((m) => (
+          <li key={m.id} className="flex flex-wrap items-center gap-3">
+            <span>
+              {m.display_name}
+              {m.is_me && <span className="mr-1 text-xs text-faint">(את/ה)</span>}
+            </span>
+            <span className="text-xs text-faint">
+              {m.linked ? "מחובר/ת עם חשבון משלו/ה" : m.relation === "self" ? "" : "בלי חשבון"}
+            </span>
+            {h.is_owner && m.relation !== "self" && !m.linked && (
+              <button
+                className="text-xs text-forest hover:underline"
+                onClick={() =>
+                  run(async () => {
+                    const r = await inviteMember(m.id);
+                    setInvite({ member: m.display_name, code: r.code });
+                  })
+                }
+              >
+                קוד הזמנה
+              </button>
+            )}
+            {h.is_owner && m.relation !== "self" && (
+              <button
+                className="text-xs text-faint hover:text-terracotta"
+                onClick={() => {
+                  if (window.confirm(`למחוק את ${m.display_name} וכל הנתונים שלו/ה?`))
+                    void run(() => deleteMember(m.id), "נמחק");
+                }}
+              >
+                מחק
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {invite && (
+        <p className="mb-4 rounded-[3px] bg-inset px-3 py-2 text-sm">
+          הקוד ל{invite.member}: <span className="font-mono font-semibold">{invite.code}</span>. הוא
+          בתוקף 48 שעות. מתחברים עם המשתמש שלהם, נכנסים לעמוד הזה ומדביקים אותו ב&quot;הצטרפות לבית&quot;.
+        </p>
+      )}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+        {h.is_owner && (
+          <div className="flex items-end gap-2">
+            <Field label="הוספת בן/בת זוג או בן משפחה">
+              <input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
+            <button
+              className={BTN}
+              disabled={!name.trim()}
+              onClick={() =>
+                run(async () => {
+                  await addMember(name.trim());
+                  setName("");
+                }, "נוסף")
+              }
+            >
+              הוסף
+            </button>
+          </div>
+        )}
+        {h.is_owner ? (
+          <div className="flex items-end gap-2">
+            <Field label="הצטרפות לבית קיים (קוד)">
+              <input className={INPUT} value={code} onChange={(e) => setCode(e.target.value)} />
+            </Field>
+            <button
+              className={BTN}
+              disabled={code.trim().length < 4}
+              onClick={() =>
+                run(async () => {
+                  await joinHousehold(code.trim());
+                  setCode("");
+                }, "הצטרפת לבית")
+              }
+            >
+              הצטרף
+            </button>
+          </div>
+        ) : (
+          <button
+            className={BTN}
+            onClick={() => {
+              if (window.confirm("לצאת מהבית המשותף? הנתונים נשארים אצל מי שפתח אותו."))
+                void run(() => leaveHousehold(), "יצאת מהבית");
+            }}
+          >
+            יציאה מהבית המשותף
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
