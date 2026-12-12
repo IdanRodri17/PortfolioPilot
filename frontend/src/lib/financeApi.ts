@@ -36,6 +36,7 @@ export interface SavingsAccount {
   account_ref?: string | null;
   plan_name?: string | null;
   track_name?: string | null;
+  fund_id?: string | null;
   is_active?: boolean | null;
   balance_ils?: number | null;
   severance_ils?: number | null;
@@ -49,6 +50,33 @@ export interface SavingsAccount {
   source?: string | null;
   prev_balance_ils?: number | null;
   prev_balance_date?: string | null;
+  estimate?: FundEstimate | null;
+}
+
+/** V34: last imported balance rolled forward with official monthly returns. */
+export interface FundEstimate {
+  estimated_balance_ils: number;
+  estimate_as_of: string;
+  months: number;
+  base_balance_ils: number;
+  base_date: string;
+  track_return_pct: number;
+  deposits_ils: number;
+  change_ils: number;
+  rough: boolean;
+}
+
+export interface FundSearchHit {
+  fund_id: string;
+  fund_name: string | null;
+  latest_period: string;
+}
+
+export interface ReturnsRefresh {
+  funds: number;
+  fetched: number;
+  new_rows: number;
+  errors: { source: string; fund_id: string; error: string }[];
 }
 
 export interface InsurancePolicy {
@@ -91,6 +119,11 @@ export interface MemberSummary {
   policies: number;
   growth_ils: number;
   growth_known: boolean;
+  estimated_total_ils: number;
+  estimate_change_ils: number;
+  estimate_known: boolean;
+  estimate_as_of: string | null;
+  estimate_rough: boolean;
 }
 
 export interface FinanceFlag {
@@ -239,6 +272,19 @@ export const sendRemindersNow = () =>
   call<{ due: number; sent: Record<string, Record<string, string>> }>(
     "/reminders/send-now",
     { method: "POST" },
+  );
+
+export const setAccountFund = (id: number, fund_id: string | null) =>
+  call<SavingsAccount>(`/accounts/${id}/fund`, {
+    method: "PUT",
+    body: JSON.stringify({ fund_id }),
+  });
+
+export const refreshReturns = () => call<ReturnsRefresh>("/returns/refresh", { method: "POST" });
+
+export const searchFunds = (kind: SavingsKind, q: string) =>
+  call<FundSearchHit[]>(
+    `/funds/search?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}`,
   );
 
 export async function downloadTemplate(kind: "savings" | "insurance"): Promise<void> {

@@ -282,7 +282,7 @@ def db():
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
     tables = [User.__table__, DeliveryPreference.__table__] + [
-        m.__table__ for m in (fm.HouseholdMember, fm.SavingsAccount, fm.SavingsBalancePoint, fm.InsurancePolicy, fm.TaxYear)
+        m.__table__ for m in (fm.HouseholdMember, fm.SavingsAccount, fm.SavingsBalancePoint, fm.InsurancePolicy, fm.TaxYear, fm.FundMonthlyReturn)
     ]
     Base.metadata.create_all(engine, tables=tables)
     s = sessionmaker(bind=engine, expire_on_commit=False)()

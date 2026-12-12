@@ -62,6 +62,8 @@ _STATEMENTS = (
     # ── V31: weekday of the weekly brief (digest_mode "pulse_brief") ──
     "ALTER TABLE delivery_preferences ADD COLUMN IF NOT EXISTS "
     "brief_weekday INTEGER NOT NULL DEFAULT 6",
+    # ── V34: public fund number on savings accounts (links monthly returns) ──
+    "ALTER TABLE savings_accounts ADD COLUMN IF NOT EXISTS fund_id VARCHAR",
 )
 
 

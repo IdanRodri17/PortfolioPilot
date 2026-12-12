@@ -152,6 +152,16 @@ def classify_kind(*texts) -> str:
     return "other"
 
 
+def parse_fund_id(raw) -> str | None:
+    """A public fund / track number: 3-8 digits, else None."""
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    if s.endswith(".0"):
+        s = s[:-2]
+    return s if s.isdigit() and 3 <= len(s) <= 8 else None
+
+
 def _status_active(raw) -> bool | None:
     s = str(raw or "").strip()
     if not s:
@@ -291,6 +301,11 @@ SAVINGS_ALIASES: dict[str, tuple[str, ...]] = {
     "plan_name": ("שם תכנית", "שם התכנית", "שם תוכנית", "שם המוצר", "שם מוצר", "שם קופה", "plan name"),
     "account_ref": ("מספר פוליסה/חשבון", "מספר פוליסה / חשבון", "מספר חשבון", "מספר פוליסה", "מספר עמית", "account"),
     "track_name": ("מסלול השקעה", "שם מסלול", "מסלול", "track"),
+    # V34: public fund / track number, links the account to monthly returns.
+    "fund_id": (
+        "קוד מסלול השקעה", "מספר מסלול השקעה", "קוד מסלול", "מספר מסלול",
+        "מספר קופה", "קוד קופה", "מספר הקופה", "fund id",
+    ),
     "status": ("סטטוס חשבון", "סטטוס", "מצב חשבון", "status"),
     "balance": ("סהכ חיסכון", "סך חיסכון", "סהכ יתרה", "יתרה צבורה", "חיסכון מצטבר", "סכום צבירה", "סך הכל חיסכון", "יתרה", "ערך פדיון", "balance"),
     "severance": ("יתרת פיצויים", "פיצויים", "severance"),
@@ -384,6 +399,7 @@ def parse_savings_rows(rows: list[list[str]], source: str) -> tuple[list[dict], 
                 "account_ref": mask_ref(g("account_ref"), provider, kind, g("plan_name"), g("track_name")),
                 "plan_name": g("plan_name") or g("kind_text") or None,
                 "track_name": g("track_name") or None,
+                "fund_id": parse_fund_id(g("fund_id")),
                 "is_active": _status_active(g("status")),
                 "balance_ils": parse_number(g("balance")),
                 "severance_ils": parse_number(g("severance")),
@@ -526,6 +542,15 @@ def parse_mislaka_xml(data: bytes) -> tuple[list[dict], list[str]]:
             "account_ref": mask_ref(ref_raw, provider, plan, track),
             "plan_name": plan,
             "track_name": track,
+            "fund_id": parse_fund_id(
+                _first_where(
+                    acc,
+                    lambda t: ("KOD" in t or "MISPAR" in t)
+                    and ("MASLUL" in t or "KUPA" in t)
+                    and "YATZRAN" not in t
+                    and "MAASIK" not in t,
+                )
+            ),
             "is_active": _status_active(_first_where(acc, lambda t: "STATUS" in t)),
             "balance_ils": total,
             "severance_ils": parse_number(_first(acc, _SEVERANCE_TAGS)),

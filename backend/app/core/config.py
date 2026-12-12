@@ -84,6 +84,13 @@ class Settings(BaseSettings):
     langfuse_public_key: str | None = None
     langfuse_secret_key: str | None = None
     langfuse_base_url: str | None = None
+    # V34: official monthly fund returns (Capital Market Authority open data on
+    # data.gov.il). Off switch + optional resource ids; an empty id is found by
+    # searching the catalogue on first use.
+    fund_returns_enabled: bool = True
+    gemelnet_resource_id: str | None = None
+    pensionnet_resource_id: str | None = None
+    bituachnet_resource_id: str | None = None
 
 
 @lru_cache
