@@ -49,7 +49,7 @@ export function ReportChat({ reportId }: { reportId: string }) {
         const last = next[next.length - 1];
         next[next.length - 1] = {
           role: "assistant",
-          text: last.text || "Sorry — I couldn't answer that right now.",
+          text: last.text || "לא הצלחתי לענות על זה כרגע.",
         };
         return next;
       });
@@ -61,7 +61,7 @@ export function ReportChat({ reportId }: { reportId: string }) {
   return (
     <section className="rounded-[4px] border border-line bg-card p-5">
       <h2 className="mb-3 font-serif text-lg font-medium tracking-wide text-ink">
-        Ask about this report
+        שאלה על הדוח
       </h2>
 
       {messages.length > 0 && (
@@ -75,8 +75,8 @@ export function ReportChat({ reportId }: { reportId: string }) {
                   : "text-sm leading-relaxed text-muted"
               }
             >
-              <span className="mr-2 text-xs uppercase tracking-wider text-faint">
-                {m.role === "user" ? "You" : "Pilot"}
+              <span className="me-2 text-xs uppercase tracking-wider text-faint">
+                {m.role === "user" ? "שאלה" : "תשובה"}
               </span>
               {m.text ||
                 (streaming && i === messages.length - 1 ? "…" : "")}
@@ -89,7 +89,7 @@ export function ReportChat({ reportId }: { reportId: string }) {
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Why reduce AAPL?"
+          placeholder="למה הדוח ממליץ על זה?"
           disabled={streaming}
           className="min-h-[40px] flex-1 rounded-[3px] border border-field bg-card px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none disabled:opacity-50"
         />
@@ -98,11 +98,11 @@ export function ReportChat({ reportId }: { reportId: string }) {
           disabled={streaming || input.trim() === ""}
           className="min-h-[40px] rounded-[2px] bg-forest px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
         >
-          {streaming ? "…" : "Ask"}
+          {streaming ? "…" : "לשאול"}
         </button>
       </form>
       <p className="mt-2 text-xs text-faint">
-        Answers come only from this report — not financial advice.
+        התשובות מבוססות רק על הדוח הזה, ואינן ייעוץ השקעות.
       </p>
     </section>
   );

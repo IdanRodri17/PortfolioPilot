@@ -29,6 +29,7 @@ import type { RiskProfile, TaxEstimate } from "@/lib/types";
 import { useUserId } from "@/lib/useUserId";
 import { AppNav } from "@/components/AppNav";
 import { WatchlistCard } from "@/components/WatchlistCard";
+import { RISK_LABEL } from "@/lib/he";
 const RISK_PROFILES: RiskProfile[] = ["conservative", "balanced", "aggressive"];
 
 interface Row {
@@ -63,12 +64,12 @@ function rowsToPayload(rows: Row[]): {
   const today = new Date().toISOString().slice(0, 10);
   for (const r of rows) {
     const symbol = r.symbol.trim().toUpperCase();
-    if (!symbol) return { error: "Every asset needs a symbol." };
-    if (symbol in assets) return { error: `Duplicate symbol: ${symbol}.` };
+    if (!symbol) return { error: "לכל נכס צריך סימול." };
+    if (symbol in assets) return { error: `הסימול ${symbol} מופיע פעמיים.` };
     // Tolerate a comma decimal separator (common on Israeli/EU keyboards).
     const qty = Number(r.quantity.trim().replace(",", "."));
     if (!Number.isFinite(qty) || qty <= 0) {
-      return { error: `Quantity for ${symbol} must be greater than 0.` };
+      return { error: `הכמות של ${symbol} צריכה להיות גדולה מ-0.` };
     }
     assets[symbol] = qty;
     // Buy price is optional; when present it must be a positive number (V20).
@@ -76,37 +77,37 @@ function rowsToPayload(rows: Row[]): {
     if (bpRaw) {
       const bp = Number(bpRaw);
       if (!Number.isFinite(bp) || bp <= 0) {
-        return { error: `Buy price for ${symbol} must be greater than 0.` };
+        return { error: `מחיר הקנייה של ${symbol} צריך להיות גדול מ-0.` };
       }
       cost_basis[symbol] = bp;
     }
     if (r.buyDate) {
-      if (r.buyDate > today) return { error: `Buy date for ${symbol} is in the future.` };
+      if (r.buyDate > today) return { error: `תאריך הקנייה של ${symbol} בעתיד.` };
       cost_dates[symbol] = r.buyDate;
     }
   }
-  if (Object.keys(assets).length === 0) return { error: "Add at least one asset." };
+  if (Object.keys(assets).length === 0) return { error: "צריך להוסיף לפחות נכס אחד." };
   return { assets, cost_basis, cost_dates };
 }
 
 function TickerStatusLine({ status }: { status?: TickerStatus }) {
   if (!status) return null;
   if (status.state === "checking")
-    return <p className="mt-1 pl-1 text-xs text-faint">Checking…</p>;
+    return <p className="mt-1 ps-1 text-xs text-faint">בודק…</p>;
   if (status.state === "valid")
     return (
-      <p className="mt-1 pl-1 text-xs text-forest">
+      <p className="mt-1 ps-1 text-xs text-forest">
         {status.name} · {formatMoney(status.price, status.currency)}
       </p>
     );
   if (status.state === "invalid")
     return (
-      <p className="mt-1 pl-1 text-xs text-terracotta">Couldn’t find that ticker.</p>
+      <p className="mt-1 ps-1 text-xs text-terracotta">לא מצאתי את הסימול הזה.</p>
     );
   // network error — couldn't verify; explicitly non-blocking
   return (
-    <p className="mt-1 pl-1 text-xs text-ochre">
-      Couldn’t verify right now — you can still save.
+    <p className="mt-1 ps-1 text-xs text-ochre">
+      לא הצלחתי לבדוק כרגע. אפשר לשמור בכל זאת.
     </p>
   );
 }
@@ -275,17 +276,17 @@ export default function PortfolioEditorPage() {
         <AppNav />
 
         <h1 className="mt-3 font-serif text-3xl font-medium tracking-[-0.02em] sm:text-4xl">
-          Edit portfolio
+          עריכת התיק
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Update holdings and risk profile, then save.
+          מעדכנים את הנכסים ואת רמת הסיכון, ושומרים.
         </p>
 
         {load === "loading" && (
-          <p className="mt-8 text-sm text-faint">Loading portfolio…</p>
+          <p className="mt-8 text-sm text-faint">טוען את התיק…</p>
         )}
         {load === "error" && (
-          <p className="mt-8 text-sm text-terracotta">Could not load portfolio.</p>
+          <p className="mt-8 text-sm text-terracotta">לא הצלחתי לטעון את התיק.</p>
         )}
 
         {load === "ready" && (
@@ -293,7 +294,7 @@ export default function PortfolioEditorPage() {
             {/* Risk profile */}
             <section>
               <h2 className="mb-3 font-serif text-lg font-medium text-ink">
-                Risk profile
+                רמת סיכון
               </h2>
               <div className="inline-flex flex-wrap rounded-[4px] border border-line p-1">
                 {RISK_PROFILES.map((p) => (
@@ -303,13 +304,13 @@ export default function PortfolioEditorPage() {
                       setRiskProfile(p);
                       touched();
                     }}
-                    className={`min-h-[40px] rounded-[2px] px-3 py-1.5 text-sm capitalize transition-colors ${
+                    className={`min-h-[40px] rounded-[2px] px-3 py-1.5 text-sm transition-colors ${
                       riskProfile === p
                         ? "bg-forest text-paper"
                         : "text-muted hover:text-ink"
                     }`}
                   >
-                    {p}
+                    {RISK_LABEL[p]}
                   </button>
                 ))}
               </div>
@@ -318,12 +319,12 @@ export default function PortfolioEditorPage() {
             {/* Assets */}
             <section>
               <h2 className="mb-1 font-serif text-lg font-medium text-ink">
-                Assets
+                נכסים
               </h2>
               <p className="mb-3 text-xs text-faint">
-                Quantities can be fractional. Buy price is optional — enter it in
-                the currency shown for each ticker to track your gain/loss. The buy
-                date is optional too; it makes the tax estimate below more accurate.
+                אפשר כמות לא שלמה. מחיר קנייה לא חובה: כותבים אותו במטבע שמופיע ליד
+                הסימול, כדי לראות רווח או הפסד. גם תאריך קנייה לא חובה, אבל הוא מדייק
+                את הערכת המס למטה.
               </p>
               <div className="space-y-3">
                 {rows.map((row) => {
@@ -351,7 +352,7 @@ export default function PortfolioEditorPage() {
                             onChange={(e) => updateRow(row.id, "quantity", e.target.value)}
                             type="text"
                             inputMode="decimal"
-                            placeholder="Qty (0.5)"
+                            placeholder="כמות (0.5)"
                             className="min-h-[40px] min-w-0 flex-1 rounded-[3px] border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
                           />
                           <input
@@ -361,8 +362,8 @@ export default function PortfolioEditorPage() {
                             inputMode="decimal"
                             placeholder={
                               status?.state === "valid"
-                                ? `Buy price (${status.currency === "ILS" ? "₪" : "$"})`
-                                : "Buy price (opt)"
+                                ? `מחיר קנייה (${status.currency === "ILS" ? "₪" : "$"})`
+                                : "מחיר קנייה (לא חובה)"
                             }
                             className="min-h-[40px] min-w-0 flex-1 rounded-[3px] border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
                           />
@@ -370,14 +371,14 @@ export default function PortfolioEditorPage() {
                             value={row.buyDate}
                             onChange={(e) => updateRow(row.id, "buyDate", e.target.value)}
                             type="date"
-                            aria-label={`Buy date for ${row.symbol || "asset"}`}
-                            title="Buy date (optional)"
+                            aria-label={`תאריך קנייה של ${row.symbol || "הנכס"}`}
+                            title="תאריך קנייה (לא חובה)"
                             className="min-h-[40px] w-full rounded-[3px] border border-field bg-card px-2 py-2 font-mono text-sm text-ink focus:border-forest focus:outline-none sm:w-36"
                           />
                         </div>
                         <button
                           onClick={() => removeRow(row.id)}
-                          aria-label={`Remove ${row.symbol || "asset"}`}
+                          aria-label={`הסרת ${row.symbol || "הנכס"}`}
                           className="min-h-[40px] shrink-0 rounded-[2px] px-2 py-2 text-faint transition-colors hover:text-terracotta"
                         >
                           ✕
@@ -393,13 +394,13 @@ export default function PortfolioEditorPage() {
                   onClick={addRow}
                   className="text-sm text-forest transition-colors hover:text-forest-deep"
                 >
-                  + Add asset
+                  + הוספת נכס
                 </button>
                 <Link
                   href="/portfolio/import"
                   className="rounded-[2px] border border-field bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest hover:text-forest"
                 >
-                  Import holdings
+                  ייבוא מקובץ
                 </Link>
               </div>
             </section>
@@ -411,17 +412,17 @@ export default function PortfolioEditorPage() {
                 disabled={save.status === "saving" || hasInvalidTicker}
                 className="min-h-[40px] rounded-[2px] bg-forest px-4 py-2 font-medium text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
               >
-                {save.status === "saving" ? "Saving…" : "Save portfolio"}
+                {save.status === "saving" ? "שומר…" : "שמירת התיק"}
               </button>
               {save.status === "saved" && (
-                <span className="text-sm text-forest">Saved.</span>
+                <span className="text-sm text-forest">נשמר.</span>
               )}
               {save.status === "error" && (
                 <span className="text-sm text-terracotta">{save.message}</span>
               )}
               {hasInvalidTicker && save.status !== "error" && (
                 <span className="text-sm text-terracotta">
-                  Fix the invalid ticker(s) before saving.
+                  צריך לתקן את הסימולים השגויים לפני השמירה.
                 </span>
               )}
             </section>
@@ -462,45 +463,44 @@ function TaxEstimateCard({ userId }: { userId: string | null }) {
 
   return (
     <section className="rounded-[4px] border border-line bg-card p-5">
-      <h2 className="mb-1 font-serif text-lg font-medium text-ink">Tax if you sold today</h2>
+      <h2 className="mb-1 font-serif text-lg font-medium text-ink">כמה מס אם מוכרים היום</h2>
       <p className="mb-3 text-xs text-faint">
-        Israeli capital-gains tax (25%) on the saved portfolio at live prices, with gains
-        and losses offset. Save first if you changed anything. An estimate for planning,
-        not tax advice.
+        מס רווחי הון (25%) על התיק השמור לפי מחירים עדכניים, עם קיזוז רווחים והפסדים.
+        אם שיניתם משהו, שמרו קודם. זו הערכה לתכנון, לא ייעוץ מס.
       </p>
       <button
         onClick={run}
         disabled={busy || !userId}
         className="rounded-[2px] border border-field bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
       >
-        {busy ? "Pricing…" : est ? "Recalculate" : "Estimate the tax"}
+        {busy ? "מחשב…" : est ? "לחשב שוב" : "לחשב את המס"}
       </button>
       {err && <p className="mt-3 text-sm text-terracotta">{err}</p>}
       {est && (
         <div className="mt-4 space-y-3 text-sm">
           {est.rows.length === 0 ? (
-            <p className="text-muted">Add buy prices above to see an estimate.</p>
+            <p className="text-muted">צריך מחירי קנייה למעלה כדי לחשב.</p>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Figure label="Value" value={nis(est.value_ils)} />
-                <Figure label="Taxable gain" value={signedNis(est.net_gain_ils)} />
-                <Figure label="Tax" value={nis(est.tax_ils)} />
-                <Figure label="Left after tax" value={nis(est.after_tax_ils)} />
+                <Figure label="שווי" value={nis(est.value_ils)} />
+                <Figure label="רווח חייב במס" value={signedNis(est.net_gain_ils)} />
+                <Figure label="מס" value={nis(est.tax_ils)} />
+                <Figure label="נשאר אחרי מס" value={nis(est.after_tax_ils)} />
               </div>
               {est.carry_loss_ils > 0 && (
                 <p className="text-muted">
-                  A net loss of {nis(est.carry_loss_ils)}: no tax, and it can offset other
-                  gains this year.
+                  הפסד נטו של {nis(est.carry_loss_ils)}: אין מס, ואפשר לקזז אותו מרווחים
+                  אחרים השנה.
                 </p>
               )}
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="text-faint">
                   <tr>
-                    <th className="py-1 font-normal">Holding</th>
-                    <th className="py-1 font-normal">Value</th>
-                    <th className="py-1 font-normal">Taxable gain</th>
-                    <th className="py-1 font-normal">How</th>
+                    <th className="py-1 font-normal">נכס</th>
+                    <th className="py-1 font-normal">שווי</th>
+                    <th className="py-1 font-normal">רווח חייב במס</th>
+                    <th className="py-1 font-normal">איך חושב</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -513,32 +513,32 @@ function TaxEstimateCard({ userId }: { userId: string | null }) {
                       </td>
                       <td className="py-1 text-muted">
                         {r.method === "ils"
-                          ? "Shekel gain, before inflation"
+                          ? "רווח בשקלים, לפני הצמדה למדד"
                           : r.capped_by_shekel
-                            ? "Dollar gain, capped at the shekel gain"
-                            : "Dollar gain at today's rate"}
+                            ? "רווח בדולרים, עד גובה הרווח בשקלים"
+                            : "רווח בדולרים לפי השער של היום"}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <ul className="list-disc space-y-1 pl-5 text-xs text-faint">
+              <ul className="list-disc space-y-1 ps-5 text-xs text-faint">
                 {est.missing_cost.length > 0 && (
-                  <li>No buy price, so left out: {est.missing_cost.join(", ")}.</li>
+                  <li>בלי מחיר קנייה, ולכן לא נכללו: {est.missing_cost.join(", ")}.</li>
                 )}
                 {est.missing_date.length > 0 && (
                   <li>
-                    No buy date for {est.missing_date.join(", ")}: if the dollar was higher
-                    when you bought, the real tax is lower than this.
+                    אין תאריך קנייה ל-{est.missing_date.join(", ")}: אם הדולר היה גבוה יותר
+                    כשקניתם, המס בפועל נמוך מזה.
                   </li>
                 )}
                 {est.any_upper_bound && (
                   <li>
-                    Shekel holdings use the nominal gain; the law taxes only the gain above
-                    inflation, so the real tax is lower.
+                    בנכסים שקליים חישבתי רווח נומינלי. החוק ממסה רק את הרווח מעל המדד, ולכן
+                    המס בפועל נמוך יותר.
                   </li>
                 )}
-                <li>Surtax on high incomes is not included. Israeli banks withhold this tax when you sell.</li>
+                <li>מס יסף על הכנסות גבוהות לא נכלל. הבנק מנכה את המס הזה כשמוכרים.</li>
               </ul>
             </>
           )}

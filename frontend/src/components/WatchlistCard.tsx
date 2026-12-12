@@ -47,7 +47,7 @@ export function WatchlistCard({
       const w = await getWatchlist(userId);
       setItems(w.items);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't save the watchlist.");
+      setError(e instanceof Error ? e.message : "לא הצלחתי לשמור את רשימת המעקב.");
     } finally {
       setBusy(false);
     }
@@ -66,14 +66,14 @@ export function WatchlistCard({
     try {
       const v = await validateTicker(sym);
       if (!v.found) {
-        setError(`Couldn't find “${sym}”. Check the symbol.`);
+        setError(`לא מצאתי את “${sym}”. כדאי לבדוק את הסימול.`);
         setBusy(false);
         return;
       }
       await save([...items.map((i) => i.symbol), sym]);
       setInput("");
     } catch {
-      setError("Couldn't verify that symbol right now.");
+      setError("לא הצלחתי לבדוק את הסימול כרגע.");
       setBusy(false);
     }
   }
@@ -88,7 +88,7 @@ export function WatchlistCard({
   if (items === null) {
     return (
       <section className="rounded-[4px] border border-line bg-card p-5">
-        <p className="text-sm text-faint animate-pulse">Loading watchlist…</p>
+        <p className="text-sm text-faint animate-pulse">טוען רשימת מעקב…</p>
       </section>
     );
   }
@@ -99,15 +99,15 @@ export function WatchlistCard({
   return (
     <section className="rounded-[4px] border border-line bg-card p-5">
       <div className="mb-3">
-        <h2 className="font-serif text-lg font-normal text-ink">Watching</h2>
+        <h2 className="font-serif text-lg font-normal text-ink">במעקב</h2>
         <p className="mt-0.5 text-xs text-faint">
-          Tickers you track but don&apos;t own.
+          ניירות שאתם עוקבים אחריהם בלי להחזיק בהם.
         </p>
       </div>
 
       {items.length === 0 ? (
         <p className="text-sm text-muted">
-          Nothing yet — add a ticker below to start tracking it.
+          עוד אין כלום. אפשר להוסיף סימול למטה.
         </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -142,17 +142,17 @@ export function WatchlistCard({
                       type="button"
                       onClick={() => remove(s.symbol)}
                       disabled={busy}
-                      aria-label={`Stop watching ${s.symbol}`}
+                      aria-label={`להפסיק לעקוב אחרי ${s.symbol}`}
                       className="text-xs text-faint transition-colors hover:text-terracotta disabled:opacity-50"
                     >
-                      Remove ×
+                      הסרה ×
                     </button>
                   ) : (
                     <Link
                       href={`/portfolio?add=${s.symbol}`}
                       className="text-xs text-forest transition-colors hover:text-forest-deep"
                     >
-                      + Add
+                      + הוספה לתיק
                     </Link>
                   )}
                 </div>
@@ -167,7 +167,7 @@ export function WatchlistCard({
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Add a ticker (e.g. COIN)"
+            placeholder="סימול להוספה (למשל QQQ)"
             maxLength={12}
             disabled={busy}
             className="min-w-0 flex-1 rounded-[4px] border border-line bg-paper px-3 py-1.5 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none disabled:opacity-50"
@@ -177,7 +177,7 @@ export function WatchlistCard({
             disabled={busy || !input.trim()}
             className="rounded-[4px] border border-forest bg-forest px-3 py-1.5 text-sm text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
           >
-            {busy ? "…" : "Add"}
+            {busy ? "…" : "הוספה"}
           </button>
         </form>
       )}

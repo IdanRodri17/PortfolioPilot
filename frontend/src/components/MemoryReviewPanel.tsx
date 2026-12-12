@@ -44,11 +44,11 @@ export function MemoryReviewPanel({
     <section className="no-print rounded-[4px] border border-line bg-card p-5 text-ink">
       <div className="max-w-2xl">
         <h2 className="font-serif text-lg font-medium tracking-tight text-ink">
-          Review what PortfolioPilot learned
+          מה למדתי מהדוח הזה
         </h2>
         <p className="mt-1 text-sm text-muted">
-          These insights were distilled from this report. Choose which to keep in
-          long-term memory — only the ones you approve are saved.
+          אלה דברים שלמדתי עליכם מהדוח. בחרו מה לזכור לדוחות הבאים. רק מה שתאשרו
+          נשמר.
         </p>
 
         <ul className="mt-5 space-y-2">
@@ -82,7 +82,7 @@ export function MemoryReviewPanel({
             disabled={saving}
             className="min-h-[40px] text-sm text-label transition-colors hover:text-terracotta disabled:opacity-50"
           >
-            Reject all
+            לא לשמור כלום
           </button>
           <div className="flex items-center gap-2">
             <button
@@ -90,14 +90,14 @@ export function MemoryReviewPanel({
               disabled={saving}
               className="min-h-[40px] rounded-[2px] border border-field px-3 py-2 text-sm text-muted transition-colors hover:bg-inset disabled:opacity-50"
             >
-              Approve all
+              לשמור הכל
             </button>
             <button
               onClick={() => onApprove(selectedIndices)}
               disabled={saving || selectedIndices.length === 0}
               className="min-h-[40px] rounded-[2px] bg-forest px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
             >
-              {saving ? "Saving…" : `Approve selected (${selectedIndices.length})`}
+              {saving ? "שומר…" : `לשמור את המסומנים (${selectedIndices.length})`}
             </button>
           </div>
         </div>
