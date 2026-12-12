@@ -20,6 +20,7 @@ import Link from "next/link";
 import { useUserId } from "@/lib/useUserId";
 import ForgottenMoney from "@/components/finance/ForgottenMoney";
 import ChildSavingsCard from "@/components/ChildSavingsCard";
+import { TaxBenefits } from "./_tax/TaxBenefits"; // V40
 import InsuranceCheckCard from "@/components/InsuranceCheckCard";
 import {
   addAccount,
@@ -207,6 +208,7 @@ export default function FinancePage() {
             <ImportPanel members={h.members} run={run} />
             <ManualAccount members={h.members} run={run} />
             <TaxYears h={h} run={run} />
+            <TaxBenefits reloadKey={h} />
             <MembersPanel h={h} run={run} />
           </>
         )}

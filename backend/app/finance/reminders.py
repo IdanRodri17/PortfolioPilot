@@ -46,6 +46,7 @@ async def run_for_household(owner: str, now: datetime | None = None) -> dict:
         members = h["members_orm"]
         reminders = logic.compute_reminders(h["members"], h["accounts"], h["policies"], h["tax_years"], today)
         reminders += _goal_reminders(db, owner, h, today, live_usd_ils)
+        reminders += _tax_reminders(db, h, today)
         reminders += forgotten_store.reminders_for(db, h, today)  # V40: yearly הר הכסף check
         reminders += _child_fund_reminders(db, owner, today)  # V41
         state = {m.id: dict(m.reminder_state or {}) for m in members}
@@ -110,6 +111,19 @@ def _goal_reminders(db, owner: str, h: dict, today, rate_fn) -> list[dict]:
     except Exception:  # noqa: BLE001 — the other reminders still go out
         db.rollback()
         logger.exception("goal reminders failed for %s", owner)
+        return []
+
+
+def _tax_reminders(db, h: dict, today) -> list[dict]:
+    """V40: credit points that may be missing, the December checklist and
+    reserve grants that need a form."""
+    try:
+        from app.finance import tax_store
+
+        return tax_store.tax_reminders(db, h, today)
+    except Exception:  # noqa: BLE001 — the other reminders still go out
+        db.rollback()
+        logger.exception("tax credit reminders failed")
         return []
 
 
