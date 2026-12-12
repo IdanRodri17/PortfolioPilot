@@ -18,8 +18,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useUserId } from "@/lib/useUserId";
+import ForgottenMoney from "@/components/finance/ForgottenMoney";
 import ChildSavingsCard from "@/components/ChildSavingsCard";
 import { TaxBenefits } from "./_tax/TaxBenefits"; // V40
+import InsuranceCheckCard from "@/components/InsuranceCheckCard";
 import {
   addAccount,
   addGoal,
@@ -190,6 +192,7 @@ export default function FinancePage() {
             <Totals h={h} memberFilter={memberFilter} setMemberFilter={setMemberFilter} />
             <Reminders h={h} memberName={memberName} run={run} />
             <Flags h={h} memberName={memberName} />
+            <ForgottenMoney reloadKey={h} memberName={memberName} />
             <Accounts
               rows={shown(h.accounts)}
               memberName={memberName}
@@ -201,6 +204,7 @@ export default function FinancePage() {
               memberName={memberName}
               onDelete={(id) => run(() => deletePolicy(id), "הפוליסה נמחקה")}
             />
+            <InsuranceCheckCard reloadKey={h} />
             <ImportPanel members={h.members} run={run} />
             <ManualAccount members={h.members} run={run} />
             <TaxYears h={h} run={run} />
