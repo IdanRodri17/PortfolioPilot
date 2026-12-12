@@ -21,7 +21,7 @@ from app.core.config import get_settings
 from app.db.base import SessionLocal
 from app.db.finance_models import HouseholdMember
 from app.db.models import User
-from app.finance import goals_store, logic, networth_store
+from app.finance import forgotten_store, goals_store, logic, networth_store
 from app.finance.render import render_reminders_email, render_reminders_telegram
 from app.tools.email_sender import send_email
 from app.tools.telegram_sender import send_telegram_message
@@ -46,6 +46,7 @@ async def run_for_household(owner: str, now: datetime | None = None) -> dict:
         members = h["members_orm"]
         reminders = logic.compute_reminders(h["members"], h["accounts"], h["policies"], h["tax_years"], today)
         reminders += _goal_reminders(db, owner, h, today, live_usd_ils)
+        reminders += forgotten_store.reminders_for(db, h, today)  # V40: yearly הר הכסף check
         state = {m.id: dict(m.reminder_state or {}) for m in members}
         if members:
             state[None] = state[members[0].id]  # household-level reminders live on the first member

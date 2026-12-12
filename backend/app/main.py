@@ -31,6 +31,7 @@ from app.db.light_migrations import run_light_migrations
 # empty at startup and the tables never get made.
 import app.db.models
 import app.db.finance_models  # V32: household finance tables
+import app.db.forgotten_models  # V40: yearly unclaimed-money checks
 import app.db.child_models  # child savings table
 import logging  # noqa: F401
 
@@ -44,6 +45,7 @@ from app.api.import_portfolio import router as import_router
 from app.api.reports import router as reports_router
 from app.api.memories import router as memories_router
 from app.api.finance import router as finance_router  # V32
+from app.api.forgotten import router as forgotten_router  # V40
 from app.api.children import router as children_router  # child savings
 from app.finance.reminders import evaluate_finance_reminders_due  # V32
 from app.finance.fund_returns import evaluate_fund_returns_due  # V34
@@ -183,6 +185,7 @@ def create_app() -> FastAPI:
     app.include_router(reports_router)
     app.include_router(memories_router)
     app.include_router(finance_router)  # V32
+    app.include_router(forgotten_router)  # V40
     app.include_router(children_router)  # child savings
     app.include_router(delivery_router)
     app.include_router(telegram_router)
