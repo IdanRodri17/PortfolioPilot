@@ -11,7 +11,7 @@ call at construction time.
 
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -44,6 +44,7 @@ from app.api.reports import router as reports_router
 from app.api.memories import router as memories_router
 from app.api.finance import router as finance_router  # V32
 from app.finance.reminders import evaluate_finance_reminders_due  # V32
+from app.finance.fund_returns import evaluate_fund_returns_due  # V34
 from app.graph.builder import set_checkpointer
 from app.observability.tracing import flush_tracing
 from app.api.delivery import router as delivery_router
@@ -117,6 +118,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         max_instances=1,
         coalesce=True,
         next_run_time=datetime.now(timezone.utc),
+    )
+    # V34: official monthly fund returns for every linked fund. Each fund is
+    # fetched at most once per 20h, so a 6-hour tick is cheap.
+    scheduler.add_job(
+        evaluate_fund_returns_due,
+        "interval",
+        hours=6,
+        id="fund_returns",
+        max_instances=1,
+        coalesce=True,
+        next_run_time=datetime.now(timezone.utc) + timedelta(minutes=2),
     )
     scheduler.start()
     logger.warning(

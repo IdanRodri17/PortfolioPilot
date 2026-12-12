@@ -9,6 +9,10 @@
  * upload (pension clearing house Excel/XML, Har HaBituach Excel, or our CSV
  * template): upload → preview (editable) → save. All numbers are computed in
  * the backend in plain Python; this page only renders them.
+ *
+ * V34: each savings account can be linked to its public fund number; the
+ * backend then rolls the last imported balance forward with the official
+ * monthly track returns (an estimate, corrected by the next import).
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -28,10 +32,14 @@ import {
   leaveHousehold,
   previewImport,
   putTaxYear,
+  refreshReturns,
+  searchFunds,
   sendRemindersNow,
+  setAccountFund,
 } from "@/lib/financeApi";
 import type {
   FinanceMember,
+  FundSearchHit,
   Household,
   ImportPreview,
   InsurancePolicy,
@@ -68,6 +76,14 @@ const nis = (n: number | null | undefined) =>
 const pct = (n: number | null | undefined) => (n == null ? "—" : `${n.toFixed(2)}%`);
 const d = (s: string | null | undefined) =>
   s ? new Date(s).toLocaleDateString("he-IL") : "—";
+const mmyyyy = (s: string | null | undefined) => {
+  if (!s) return "—";
+  const [y, m] = s.split("-");
+  return `${m}/${y}`;
+};
+const signedNis = (n: number) => `${n >= 0 ? "+" : "-"}${nis(Math.abs(n))}`;
+// Kinds that have public monthly returns (Gemel-Net / Pension-Net / Bituach-Net).
+const RETURNS_KINDS: SavingsKind[] = ["pension", "hishtalmut", "gemel", "gemel_invest", "managers_insurance"];
 
 const SECTION = "rounded-[4px] border border-line bg-card p-5";
 const H2 = "mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint";
@@ -163,6 +179,7 @@ export default function FinancePage() {
             <Accounts
               rows={shown(h.accounts)}
               memberName={memberName}
+              run={run}
               onDelete={(id) => run(() => deleteAccount(id), "החשבון נמחק")}
             />
             <Policies
@@ -221,6 +238,16 @@ function Totals({
           tone={s.growth_known ? (s.growth_ils >= 0 ? "pos" : "neg") : undefined}
         />
       </div>
+      {s.estimate_known && (
+        <p className="mt-4 text-sm text-muted">
+          הערכה לפי התשואות הרשמיות עד {mmyyyy(s.estimate_as_of)}:{" "}
+          <span className="text-ink">{nis(s.estimated_total_ils)}</span>{" "}
+          <span className={s.estimate_change_ils >= 0 ? "text-forest" : "text-terracotta"}>
+            ({signedNis(s.estimate_change_ils)} מאז הייבוא)
+          </span>
+          {s.estimate_rough && <span className="mr-1 text-xs text-faint">בפנסיה ההערכה גסה יותר.</span>}
+        </p>
+      )}
       {kinds.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
           {kinds.map(([k, v]) => (
@@ -348,15 +375,35 @@ function Flags({ h, memberName }: { h: Household; memberName: Map<number, string
 function Accounts({
   rows,
   memberName,
+  run,
   onDelete,
 }: {
   rows: SavingsAccount[];
   memberName: Map<number, string>;
+  run: Run;
   onDelete: (id: number) => void;
 }) {
+  const [busy, setBusy] = useState(false);
+  const linked = rows.some((a) => a.fund_id);
+  async function refresh() {
+    setBusy(true);
+    await run(async () => {
+      const r = await refreshReturns();
+      const missing = r.errors.map((e) => e.fund_id).join(", ");
+      if (missing) throw new Error(`לא מצאתי תשואות למספרי קופה: ${missing}. כדאי לבדוק את המספר.`);
+    }, "התשואות עודכנו");
+    setBusy(false);
+  }
   return (
     <section className={SECTION}>
-      <h2 className={H2}>חסכונות ({rows.length})</h2>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className={H2 + " mb-0"}>חסכונות ({rows.length})</h2>
+        {linked && (
+          <button className={BTN} disabled={busy} onClick={refresh}>
+            {busy ? "מעדכן…" : "עדכן תשואות"}
+          </button>
+        )}
+      </div>
       {rows.length === 0 ? (
         <p className="text-sm text-muted">עוד אין נתונים. אפשר לייבא קובץ מהמסלקה הפנסיונית למטה.</p>
       ) : (
@@ -368,8 +415,10 @@ function Accounts({
                 <Th>סוג</Th>
                 <Th>חברה</Th>
                 <Th>מסלול</Th>
+                <Th>מס&apos; קופה</Th>
                 <Th>יתרה</Th>
                 <Th>נכון ל</Th>
+                <Th>הערכה היום</Th>
                 <Th>הפקדה חודשית</Th>
                 <Th>ד&quot;נ מהפקדה</Th>
                 <Th>ד&quot;נ מצבירה</Th>
@@ -390,8 +439,24 @@ function Accounts({
                     {a.account_ref && <span className="mr-1 text-xs text-faint">{a.account_ref}</span>}
                   </Td>
                   <Td>{a.track_name ?? a.plan_name ?? "—"}</Td>
+                  <Td>
+                    <FundCell account={a} run={run} />
+                  </Td>
                   <Td>{nis(a.balance_ils)}</Td>
                   <Td>{d(a.balance_date)}</Td>
+                  <Td>
+                    {a.estimate ? (
+                      <span title={`תשואת המסלול: ${a.estimate.track_return_pct}% ב-${a.estimate.months} חודשים`}>
+                        {nis(a.estimate.estimated_balance_ils)}
+                        <span className="mr-1 text-xs text-faint">
+                          עד {mmyyyy(a.estimate.estimate_as_of)}
+                          {a.estimate.rough && " (גס)"}
+                        </span>
+                      </span>
+                    ) : (
+                      "—"
+                    )}
+                  </Td>
                   <Td>{nis(a.monthly_deposit_ils)}</Td>
                   <Td>{pct(a.fee_deposit_pct)}</Td>
                   <Td>{pct(a.fee_balance_pct)}</Td>
@@ -405,7 +470,95 @@ function Accounts({
           </table>
         </div>
       )}
+      <p className="mt-3 text-xs text-faint">
+        &quot;הערכה היום&quot; = היתרה מהייבוא האחרון, מגולגלת עם התשואה החודשית הרשמית של המסלול (רשות שוק
+        ההון), פחות דמי ניהול, פלוס הפקדות. התשואות מתפרסמות בערך חודש באיחור, וכל ייבוא חדש מחליף את ההערכה
+        ביתרה האמיתית.
+      </p>
     </section>
+  );
+}
+
+function FundCell({ account, run }: { account: SavingsAccount; run: Run }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState(account.fund_id ?? "");
+  const [q, setQ] = useState(account.track_name ?? "");
+  const [hits, setHits] = useState<FundSearchHit[] | null>(null);
+  const [searchErr, setSearchErr] = useState<string | null>(null);
+  if (!RETURNS_KINDS.includes(account.kind) || account.id == null) return <>—</>;
+  const id = account.id;
+
+  async function search() {
+    setSearchErr(null);
+    setHits(null);
+    try {
+      setHits(await searchFunds(account.kind, q));
+    } catch (e) {
+      setSearchErr(e instanceof Error ? e.message : String(e));
+    }
+  }
+  async function save(fund: string | null) {
+    await run(async () => {
+      await setAccountFund(id, fund);
+      if (fund) await refreshReturns();
+    }, fund ? "מספר הקופה נשמר והתשואות עודכנו" : "מספר הקופה הוסר");
+    setOpen(false);
+  }
+
+  if (!open) {
+    return (
+      <button className="text-label underline-offset-2 hover:underline" onClick={() => setOpen(true)}>
+        {account.fund_id ?? "הוספה"}
+      </button>
+    );
+  }
+  return (
+    <div className="min-w-56 space-y-2 py-1">
+      <div className="flex gap-1">
+        <input
+          className={INPUT + " w-24"}
+          inputMode="numeric"
+          value={value}
+          placeholder="מספר"
+          onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))}
+        />
+        <button className={BTN_PRIMARY} disabled={!/^\d{3,8}$/.test(value)} onClick={() => save(value)}>
+          שמור
+        </button>
+        {account.fund_id && (
+          <button className={BTN} onClick={() => save(null)}>
+            הסר
+          </button>
+        )}
+        <button className={BTN} onClick={() => setOpen(false)}>
+          ביטול
+        </button>
+      </div>
+      <div className="flex gap-1">
+        <input
+          className={INPUT + " flex-1"}
+          value={q}
+          placeholder="חיפוש לפי שם המסלול"
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <button className={BTN} disabled={q.trim().length < 2} onClick={search}>
+          חפש
+        </button>
+      </div>
+      {searchErr && <p className="text-xs text-terracotta">{searchErr}</p>}
+      {hits && hits.length === 0 && <p className="text-xs text-muted">לא נמצא. אפשר לנסות מילה אחרת.</p>}
+      {hits && hits.length > 0 && (
+        <ul className="max-h-40 overflow-y-auto text-xs">
+          {hits.map((x) => (
+            <li key={x.fund_id}>
+              <button className="w-full py-0.5 text-right hover:text-forest" onClick={() => setValue(x.fund_id)}>
+                {x.fund_id} · {x.fund_name ?? "—"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

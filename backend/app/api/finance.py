@@ -20,6 +20,9 @@ else is a 404 (never reveal that another household's row exists).
     PUT    /api/finance/members/{id}/tax/{year}   tax-year facts
     GET    /api/finance/template/{kind}           CSV template (savings|insurance)
     POST   /api/finance/reminders/send-now        send due reminders now
+    PUT    /api/finance/accounts/{id}/fund        link an account to its fund number
+    POST   /api/finance/returns/refresh           pull official monthly returns now
+    GET    /api/finance/funds/search              find a fund number by name
 
 Uploads arrive as base64 JSON, not multipart, so no python-multipart
 dependency. The file is parsed in memory and never written to disk.
@@ -44,11 +47,12 @@ from app.db.finance_models import (
     TaxYear,
 )
 from app.db.models import User
-from app.finance import logic
+from app.finance import fund_returns, logic
 from app.finance.parsers import ImportFormatError, mask_ref, parse_upload, template_csv
 from app.schemas.finance import (
     AccountIn,
     ImportCommitRequest,
+    FundIdIn,
     ImportPreviewRequest,
     JoinRequest,
     MemberIn,
@@ -142,7 +146,7 @@ def _ctx(db: Session, user_id: str) -> str:
 
 _ACCOUNT_FIELDS = (
     "id", "member_id", "kind", "provider", "account_ref", "plan_name", "track_name",
-    "is_active", "balance_ils", "severance_ils", "balance_date", "monthly_deposit_ils",
+    "fund_id", "is_active", "balance_ils", "severance_ils", "balance_date", "monthly_deposit_ils",
     "last_deposit_date", "fee_deposit_pct", "fee_balance_pct", "opened_date", "employer", "source",
 )
 _POLICY_FIELDS = (
@@ -194,6 +198,8 @@ def load_household(db: Session, owner: str) -> dict:
             pts = by_acc.get(d["id"], [])
             d["prev_balance_ils"] = pts[1].balance_ils if len(pts) > 1 else None
             d["prev_balance_date"] = pts[1].as_of if len(pts) > 1 else None
+    # V34: estimate since the last import, from stored official monthly returns.
+    fund_returns.attach_estimates(db, acc_dicts, today_local())
     return {
         "members_orm": members,
         "members": [{"id": m.id, "display_name": m.display_name} for m in members],
@@ -550,3 +556,45 @@ async def send_reminders_now(db: Session = Depends(get_db), user_id: str = Depen
     owner = _ctx(db, user_id)
     return await run_for_household(owner)
 
+
+
+# ─── V34: official monthly fund returns ──────────────────────────────────────
+
+
+@router.put("/accounts/{account_id}/fund")
+def set_account_fund(
+    account_id: int, body: FundIdIn, db: Session = Depends(get_db), user_id: str = Depends(require_user)
+) -> dict:
+    owner = _ctx(db, user_id)
+    row = _row_or_404(db, SavingsAccount, account_id, owner)
+    row.fund_id = body.fund_id
+    db.commit()
+    return _dump(row, _ACCOUNT_FIELDS)
+
+
+@router.post("/returns/refresh")
+def refresh_returns(db: Session = Depends(get_db), user_id: str = Depends(require_user)) -> dict:
+    """Pull the published returns for this household's funds (public data only)."""
+    owner = _ctx(db, user_id)
+    h = load_household(db, owner)
+    if not fund_returns.get_settings().fund_returns_enabled:
+        raise HTTPException(status_code=409, detail="Fund returns are turned off (FUND_RETURNS_ENABLED).")
+    return fund_returns.sync_returns(db, h["accounts"], force=True)
+
+
+@router.get("/funds/search")
+def search_funds(
+    kind: str, q: str, db: Session = Depends(get_db), user_id: str = Depends(require_user)
+) -> list[dict]:
+    _ctx(db, user_id)
+    source = fund_returns.KIND_SOURCE.get(kind)
+    if source is None:
+        raise HTTPException(status_code=400, detail="No public returns for this kind of account.")
+    q = q.strip()
+    if len(q) < 2 or len(q) > 80:
+        raise HTTPException(status_code=400, detail="Search text must be 2-80 characters.")
+    try:
+        with fund_returns.make_client() as client:
+            return fund_returns.search_funds(client, source, q)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"data.gov.il search failed: {str(exc)[:120]}") from exc
