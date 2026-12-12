@@ -216,3 +216,26 @@ class NetWorthPoint(Base):
     recorded_at = Column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class SavingsGoal(Base):
+    """V39: a household savings goal ("דירה", "קרן חירום") and its monthly plan.
+
+    `counts` lists which net-worth parts count toward it (see
+    app/finance/networth.py PART_ORDER); by default the money available today.
+    """
+
+    __tablename__ = "savings_goals"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    owner_user_id = Column(
+        String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name = Column(String, nullable=False)
+    target_ils = Column(Float, nullable=False)
+    target_date = Column(Date, nullable=True)
+    counts = Column(_JSON, nullable=False, default=list)
+    monthly_deposit_ils = Column(Float, nullable=True)  # the plan
+    deposit_day = Column(Integer, nullable=True)  # 1-28: day of the month to remind
+    expected_return_pct = Column(Float, nullable=False, default=4.0)  # yearly, for projections
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

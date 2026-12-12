@@ -107,7 +107,7 @@ def test_run_digest_monthly_gets_finance_lines(monkeypatch, fakes):  # noqa: F81
     monkeypatch.setattr(dd, "_load_context", fake_ctx)
     calls = []
     monkeypatch.setattr(dd, "finance_lines_for_user",
-                        lambda uid, lang, portfolio_usd=None, usd_ils=None: calls.append((portfolio_usd, usd_ils)) or ["שורה"])
+                        lambda uid, lang, portfolio_usd=None, usd_ils=None, include_goals=False: calls.append((portfolio_usd, usd_ils, include_goals)) or ["שורה"])
     out = asyncio.run(dd.run_digest("u1", "monthly", send=False))
-    assert loads == ["monthly"] and calls == [(5000.0, 3.6)]
+    assert loads == ["monthly"] and calls == [(5000.0, 3.6, True)]
     assert "שורה" in out["text"]

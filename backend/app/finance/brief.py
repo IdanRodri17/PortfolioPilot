@@ -7,7 +7,8 @@ user's imported files, are computed in plain Python, and never reach the LLM.
 import logging
 
 from app.db.base import SessionLocal
-from app.finance import logic, networth, networth_store
+from app.finance import goals as goal_logic
+from app.finance import goals_store, logic, networth, networth_store
 from app.finance.render import finance_brief_lines
 
 logger = logging.getLogger(__name__)
@@ -18,6 +19,7 @@ def finance_lines_for_user(
     lang: str | None,
     portfolio_usd: float | None = None,
     usd_ils: float | None = None,
+    include_goals: bool = False,
 ) -> list[str]:
     """Plain-text lines for this user's household, or [] if there's nothing.
 
@@ -46,7 +48,12 @@ def finance_lines_for_user(
         try:
             live = {user_id: portfolio_usd} if portfolio_usd else None
             nw = networth_store.household_networth(db, owner, h, usd_ils, today, live=live)
-            return networth.networth_lines(nw["networth"], nw["change"], lang) + lines
+            goal_part: list[str] = []
+            if include_goals:
+                # V39: the monthly summary says where each savings goal stands.
+                goals = goals_store.goals_with_progress(db, owner, h, nw["networth"], today)
+                goal_part = goal_logic.goal_lines(goals, lang)
+            return networth.networth_lines(nw["networth"], nw["change"], lang) + goal_part + lines
         except Exception as exc:  # noqa: BLE001 — keep the savings lines anyway
             db.rollback()
             logger.warning("brief: networth line failed for %s — %s", user_id, exc)

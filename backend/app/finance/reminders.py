@@ -21,7 +21,7 @@ from app.core.config import get_settings
 from app.db.base import SessionLocal
 from app.db.finance_models import HouseholdMember
 from app.db.models import User
-from app.finance import logic
+from app.finance import goals_store, logic, networth_store
 from app.finance.render import render_reminders_email, render_reminders_telegram
 from app.tools.email_sender import send_email
 from app.tools.telegram_sender import send_telegram_message
@@ -36,7 +36,7 @@ def _subject(lang: str | None) -> str:
 
 
 async def run_for_household(owner: str, now: datetime | None = None) -> dict:
-    from app.api.finance import load_household  # avoid an import cycle at module load
+    from app.api.finance import live_usd_ils, load_household  # avoid an import cycle at module load
 
     now = now or datetime.now(_TZ)
     today = now.date()
@@ -45,6 +45,7 @@ async def run_for_household(owner: str, now: datetime | None = None) -> dict:
         h = load_household(db, owner)
         members = h["members_orm"]
         reminders = logic.compute_reminders(h["members"], h["accounts"], h["policies"], h["tax_years"], today)
+        reminders += _goal_reminders(db, owner, h, today, live_usd_ils)
         state = {m.id: dict(m.reminder_state or {}) for m in members}
         if members:
             state[None] = state[members[0].id]  # household-level reminders live on the first member
@@ -94,6 +95,20 @@ async def run_for_household(owner: str, now: datetime | None = None) -> dict:
         return {"due": len(due), "sent": sent, "keys": [r["key"] for r in due]}
     finally:
         db.close()
+
+
+def _goal_reminders(db, owner: str, h: dict, today, rate_fn) -> list[dict]:
+    """V39: the monthly deposit nudge for each savings goal with a plan."""
+    try:
+        if not goals_store.goal_dicts(db, owner):
+            return []
+        nw = networth_store.household_networth(db, owner, h, rate_fn(), today, record=False)
+        goals = goals_store.goals_with_progress(db, owner, h, nw["networth"], today)
+        return goals_store.goal_reminders(goals, today)
+    except Exception:  # noqa: BLE001 — the other reminders still go out
+        db.rollback()
+        logger.exception("goal reminders failed for %s", owner)
+        return []
 
 
 async def evaluate_finance_reminders_due() -> dict:

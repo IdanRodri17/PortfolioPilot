@@ -174,7 +174,11 @@ async def run_digest(
         # V33: household finance lines (plain Python, never through the LLM).
         fx = facts.get("fx") or {}
         facts["finance_lines"] = finance_lines_for_user(
-            user_id, lang, portfolio_usd=facts.get("total_usd"), usd_ils=fx.get("usd_ils")
+            user_id,
+            lang,
+            portfolio_usd=facts.get("total_usd"),
+            usd_ils=fx.get("usd_ils"),
+            include_goals=kind == "monthly",
         )
     if kind == "monthly" and fx.get("usd_ils"):
         # V38: what selling everything would cost in tax (plain Python, no LLM).
