@@ -15,6 +15,7 @@
 import type {
   PortfolioRequest,
   PortfolioResponse,
+  TaxEstimate,
   Memory,
   ReportSummary,
   ReportSeriesPoint,
@@ -90,6 +91,23 @@ export async function getPortfolioOrNull(
   if (res.status === 404) return null;
   if (!res.ok) {
     throw new Error(`getPortfolio(${userId}) failed: HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function getTaxEstimate(userId: string): Promise<TaxEstimate> {
+  const res = await fetch(`${API_BASE}/api/portfolio/${userId}/tax-estimate`, {
+    headers: await authHeaders(),
+  });
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const body = await res.json();
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      /* keep the status */
+    }
+    throw new Error(detail);
   }
   return res.json();
 }

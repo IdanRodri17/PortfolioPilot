@@ -52,6 +52,7 @@ _S: dict[str, dict[str, str]] = {
         "this_month_est": "This month (estimated from prices)",
         "events_month": "📅 The month ahead",
         "finance": "💼 Household finance",
+        "tax": "🧾 Tax on gains (estimate)",
         "value": "Portfolio value",
         "since": "Since {date}",
         "last_24h": "Last 24h",
@@ -98,6 +99,7 @@ _S: dict[str, dict[str, str]] = {
         "this_month_est": "החודש (הערכה לפי המחירים)",
         "events_month": "📅 בחודש הקרוב",
         "finance": "💼 הכסף של הבית",
+        "tax": "🧾 מס על רווחים (הערכה)",
         "value": "שווי התיק",
         "since": "מאז {date}",
         "last_24h": "ב-24 השעות האחרונות",
@@ -380,6 +382,11 @@ def _view(facts: dict, narrative: dict | None, lang: str) -> dict:
             # V33: household savings/insurance lines, computed from imported files.
             sections.append(
                 {"heading": _t(lang, "finance"), "lines": [_e(x) for x in facts["finance_lines"]]}
+            )
+        if facts.get("tax_lines"):
+            # V38: capital-gains tax if everything were sold (monthly summary).
+            sections.append(
+                {"heading": _t(lang, "tax"), "lines": [_e(x) for x in facts["tax_lines"]]}
             )
 
     ahead = _event_lines(facts, lang)
