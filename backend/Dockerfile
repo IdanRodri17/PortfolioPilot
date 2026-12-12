@@ -1,27 +1,30 @@
-# Backend image — FastAPI + LangGraph (PortfolioPilot).
-#
-# Dev-oriented: dependencies are baked into the image, the app source is
-# bind-mounted by docker-compose, and `uvicorn --reload` picks up edits live
-# (watchfiles polling is enabled in compose so changes on a Windows-host bind
-# mount are detected inside this Linux container).
-FROM python:3.12-slim
+# Two targets from one file:
+#   dev  (docker compose): uvicorn --reload, source bind-mounted for hot reload.
+#   prod (default, for the server): no reload, non-root user, one process.
+# Build prod with: docker build -t portfoliopilot-backend ./backend
+FROM python:3.12-slim AS base
 
-# No .pyc files; unbuffered stdout/stderr so logs stream to `docker compose logs`.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install deps first so this layer is cached unless requirements.txt changes.
-# psycopg[binary] bundles libpq, so no apt packages are required. The generous
-# timeout/retries keep the build resilient to slow PyPI mirrors.
 COPY requirements.txt .
 RUN pip install --no-cache-dir --timeout 120 --retries 10 -r requirements.txt
 
-# Copy the app so the image also works without the bind mount (e.g. a prod run).
-# In dev, compose bind-mounts ./backend/app over this for hot reload.
 COPY app ./app
 
 EXPOSE 8000
 
+
+FROM base AS dev
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+
+FROM base AS prod
+RUN useradd --create-home --uid 10001 app && chown -R app:app /app
+USER app
+# Keep ONE worker: the delivery/reminder scheduler runs inside the process
+# (main.py lifespan), so a second worker would send every message twice.
+# --proxy-headers so a reverse proxy (Caddy / Traefik) passes the real client.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

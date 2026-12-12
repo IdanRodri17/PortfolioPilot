@@ -31,16 +31,6 @@ PART_ORDER = (
 )
 LIQUID_PARTS = {"portfolio", "hishtalmut_liquid", "gemel_invest"}
 
-PART_LABELS = {
-    "portfolio": {"he": "תיק ההשקעות", "en": "Investment portfolio"},
-    "pension": {"he": "פנסיה", "en": "Pension"},
-    "hishtalmut_liquid": {"he": "קרן השתלמות (נזילה)", "en": "Study fund (liquid)"},
-    "hishtalmut_locked": {"he": "קרן השתלמות (עוד לא נזילה)", "en": "Study fund (not yet liquid)"},
-    "gemel": {"he": "קופת גמל", "en": "Provident fund"},
-    "gemel_invest": {"he": "גמל להשקעה", "en": "Investment provident fund"},
-    "managers_insurance": {"he": "ביטוח מנהלים", "en": "Managers' insurance"},
-    "other": {"he": "אחר", "en": "Other"},
-}
 
 
 def account_value(a: dict) -> float:

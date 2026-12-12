@@ -26,9 +26,9 @@ from app.delivery.alerts import evaluate_alerts_due
 from app.db.base import Base, engine
 from app.db.light_migrations import run_light_migrations
 
-# Side-effect import: registers User, Portfolio (and V5's Report once it
-# lands) on Base.metadata so create_all() actually creates them. Without
-# this line, Base.metadata is empty at startup and the tables never get made.
+# Side-effect imports: register every ORM model on Base.metadata so
+# create_all() actually creates the tables. Without them, Base.metadata is
+# empty at startup and the tables never get made.
 import app.db.models
 import app.db.finance_models  # V32: household finance tables
 import logging  # noqa: F401
@@ -157,8 +157,8 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="PortfolioPilot",
-        version="0.6.0",
-        description="AI wealth manager —  V6 (guardrail loop + HITL memory)",
+        version="0.40.0",
+        description="Household finance assistant: portfolio, pensions, study funds, insurance, tax reminders, digests.",
         lifespan=lifespan,
     )
 
