@@ -7,7 +7,6 @@ import pytest
 from fastapi import HTTPException
 
 import app.api.deliveries as deliveries
-from app.api.deps import DEMO_USER_ID
 from app.api.reports import ShareRequest, get_report, share_report
 
 
@@ -56,9 +55,11 @@ def test_shared_report_is_readable_without_login():
     assert out["shared"] is True
 
 
-def test_demo_reports_stay_readable_for_the_guest_demo():
-    db = FakeDB({"r1": _report(user_id=DEMO_USER_ID)})
-    assert get_report("r1", db=db, current_user=None)["user_id"] == DEMO_USER_ID
+def test_old_demo_user_reports_are_private_like_any_other():
+    db = FakeDB({"r1": _report(user_id="idan_demo")})
+    with pytest.raises(HTTPException) as e:
+        get_report("r1", db=db, current_user=None)
+    assert e.value.status_code == 404
 
 
 def test_unknown_report_is_404():

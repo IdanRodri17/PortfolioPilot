@@ -35,7 +35,6 @@ augmented with guardrail_feedback (Reflexion) — see synthesizer.
 
 import json
 import logging
-import os
 from typing import List
 
 from langchain_core.prompts import ChatPromptTemplate
@@ -197,20 +196,6 @@ def guardrail(state: PortfolioState) -> dict:
         return {
             "guardrail_passed": False,
             "guardrail_feedback": feedback,
-            "retry_count": retry_count,
-        }
-
-    # Demo aid: force ONE failure on the first evaluation so the retry loop
-    # is observable end-to-end. Set GUARDRAIL_FORCE_FAIL=1 for the smoke
-    # test, then unset. No effect in normal operation.
-    if os.getenv("GUARDRAIL_FORCE_FAIL") == "1" and retry_count == 1:
-        logger.info("guardrail: FORCED FAIL (demo) attempt=%d", retry_count)
-        return {
-            "guardrail_passed": False,
-            "guardrail_feedback": (
-                "Forced-failure demo: tighten the narrative's grounding to the "
-                "provided market data and risk analysis."
-            ),
             "retry_count": retry_count,
         }
 

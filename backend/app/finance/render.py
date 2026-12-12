@@ -2,7 +2,6 @@
 
 from html import escape
 
-from app.finance.logic import KIND_LABELS
 
 
 def _lang(lang: str | None) -> str:
@@ -94,6 +93,3 @@ def finance_brief_lines(summary: dict, flags: list[dict], reminders: list[dict],
             out.append("Reminder: " + reminders[0]["title_en"] + ".")
     return out
 
-
-def kind_label(kind: str, lang: str | None) -> str:
-    return KIND_LABELS[_lang(lang)].get(kind, kind)

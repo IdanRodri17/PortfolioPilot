@@ -2,9 +2,8 @@
 Q&A token stream (V14).
 
 V30: GET /api/reports/{id} is no longer an open capability URL. A report is
-readable by its owner, by anyone once the owner shares it
-(POST /api/reports/{id}/share), and, for the guest demo, when it belongs to the
-demo user. Everything else is a 404, so the endpoint doesn't confirm which
+readable by its owner and by anyone once the owner shares it
+(POST /api/reports/{id}/share). Everything else is a 404, so the endpoint doesn't confirm which
 report ids exist."""
 
 import json
@@ -15,7 +14,7 @@ from fastapi.responses import StreamingResponse
 from langchain_openai import ChatOpenAI
 from sqlalchemy.orm import Session
 
-from app.api.deps import DEMO_USER_ID, optional_user, require_owner, require_user
+from app.api.deps import optional_user, require_owner, require_user
 from app.core.config import get_settings
 from app.db.base import get_db
 from app.db.models import Report
@@ -146,7 +145,6 @@ def report_series(
 def _can_read(report: Report, current_user: str | None) -> bool:
     return bool(
         report.shared
-        or report.user_id == DEMO_USER_ID
         or (current_user is not None and report.user_id == current_user)
     )
 
@@ -159,7 +157,7 @@ def get_report(
 ) -> dict:
     """Replay a stored report from raw_result.
 
-    Owner, shared, or demo only (V30); otherwise 404, same as an unknown id.
+    Owner or shared only (V30); otherwise 404, same as an unknown id.
     """
     r = db.get(Report, report_id)
     if r is None or not _can_read(r, current_user):
