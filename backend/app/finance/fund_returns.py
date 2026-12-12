@@ -15,9 +15,10 @@ Pension-Net (pension funds) and Bituach-Net (managers' insurance). The same
 data is open on data.gov.il as CKAN datastore resources, one row per fund per
 month: FUND_ID, FUND_NAME, REPORT_PERIOD (YYYYMM), MONTHLY_YIELD (percent).
 
-  - The Gemel-Net resource id below is the one public projects use.
-  - Pension-Net and Bituach-Net ids are found by searching the catalogue for a
-    datastore resource that has those three fields (or set them in .env).
+  - Each dataset is split into 1999-2022, 2023 and "2024 to today" resources;
+    the built-in ids are the current ones. If they move, the catalogue is
+    searched for a datastore resource with those three fields, preferring the
+    current one (or set the ids in .env).
   - Figures arrive roughly a month late, so the estimate trails by a month.
 
 The estimate
@@ -43,6 +44,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable
 
@@ -68,10 +70,12 @@ KIND_SOURCE = {
 ROUGH_SOURCES = {"pension", "insurance"}
 
 DEFAULT_RESOURCE_IDS = {
-    # Gemel-Net monthly returns (used by several open-source fund trackers).
-    "gemel": "a30dcbea-a1d2-482c-ae29-8f781f5025fb",
-    "pension": None,
-    "insurance": None,
+    # The "2024 to today" resource of each dataset (checked with `discover`
+    # on Dec 12 2026). Each dataset also has 1999-2022 and 2023 resources,
+    # which the estimate doesn't need: balances come from recent imports.
+    "gemel": "a30dcbea-a1d2-482c-ae29-8f781f5025fb",  # גמל-נט 2024-היום
+    "pension": "6d47d6b5-cb08-488b-b333-f1e717b1e1bd",  # פנסיה-נט 2024-היום
+    "insurance": "c6c62cc7-fe02-4b18-8f3e-813abfbb4647",  # ביטוח-נט 2024-היום
 }
 DISCOVERY_TERMS = {
     "gemel": ("גמל נט", "gemelnet", "gemel net"),
@@ -265,8 +269,17 @@ def discover_resources(client: httpx.Client, source: str) -> list[dict]:
                         "title_match": any(t.lower() in title.lower() for t in terms),
                     }
                 )
-    found.sort(key=lambda c: not c["title_match"])
+    found.sort(key=_candidate_rank)
     return found
+
+
+def _candidate_rank(c: dict) -> tuple:
+    """Title match first, then the open-ended "to today" resource, then the
+    newest year in its name."""
+    name = f"{c.get('resource') or ''}"
+    years = [int(y) for y in re.findall(r"(?:19|20)\d\d", name)]
+    current = any(w in name for w in ("היום", "today", "current"))
+    return (not c["title_match"], not current, -(max(years) if years else 0))
 
 
 def resource_id_for(client: httpx.Client, source: str) -> str | None:

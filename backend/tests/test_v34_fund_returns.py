@@ -191,7 +191,9 @@ def _clear_cache():
     fr._resource_cache.clear()
 
 
-def test_discovery_picks_resource_with_the_right_fields():
+def test_discovery_picks_resource_with_the_right_fields(monkeypatch):
+    monkeypatch.setitem(fr.DEFAULT_RESOURCE_IDS, "pension", None)
+    monkeypatch.setitem(fr.DEFAULT_RESOURCE_IDS, "insurance", None)
     calls = []
     client = _fake_ckan(calls)
     found = fr.discover_resources(client, "pension")
@@ -200,6 +202,25 @@ def test_discovery_picks_resource_with_the_right_fields():
     n = len(calls)
     assert fr.resource_id_for(client, "pension") == "res-pension" and len(calls) == n  # cached
     assert fr.resource_id_for(client, "insurance") is None
+
+
+def test_discovery_prefers_the_current_resource():
+    # Real catalogue order (seen on Dec 12 2026): oldest resource listed first.
+    cands = [
+        {"resource_id": "old", "resource": "נתוני הפנסיה נט לשנת 1999-2022", "title_match": True},
+        {"resource_id": "y23", "resource": "נתוני הפנסיה נט לשנת 2023", "title_match": True},
+        {"resource_id": "now", "resource": "נתוני הפנסיה נט לשנים 2024-היום", "title_match": True},
+        {"resource_id": "gemel", "resource": "נתוני הגמל נט לשנים 2024-היום", "title_match": False},
+    ]
+    assert [c["resource_id"] for c in sorted(cands, key=fr._candidate_rank)] == ["now", "y23", "old", "gemel"]
+
+
+def test_built_in_ids_are_the_current_resources():
+    assert fr.DEFAULT_RESOURCE_IDS == {
+        "gemel": "a30dcbea-a1d2-482c-ae29-8f781f5025fb",
+        "pension": "6d47d6b5-cb08-488b-b333-f1e717b1e1bd",
+        "insurance": "c6c62cc7-fe02-4b18-8f3e-813abfbb4647",
+    }
 
 
 def test_fetch_uses_numeric_filter_and_gemel_default_resource():
