@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useUserId } from "@/lib/useUserId";
 import ChildSavingsCard from "@/components/ChildSavingsCard";
+import { TaxBenefits } from "./_tax/TaxBenefits"; // V40
 import {
   addAccount,
   addGoal,
@@ -203,6 +204,7 @@ export default function FinancePage() {
             <ImportPanel members={h.members} run={run} />
             <ManualAccount members={h.members} run={run} />
             <TaxYears h={h} run={run} />
+            <TaxBenefits reloadKey={h} />
             <MembersPanel h={h} run={run} />
           </>
         )}
