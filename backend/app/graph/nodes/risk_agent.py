@@ -36,7 +36,7 @@ from typing import Dict
 
 from app.graph.risk_profiles import RISK_PROFILES
 from app.graph.state import PortfolioState
-from app.tools.stock_data import is_crypto, is_tase, usd_ils_rate
+from app.tools.stock_data import FUND_SECTOR, get_sector, is_crypto, is_tase, usd_ils_rate
 
 logger = logging.getLogger(__name__)
 
@@ -137,6 +137,7 @@ def _check_violations(
     portfolio_size: int,
     profile_thresholds: dict,
     profile_name: str,
+    funds: frozenset[str] | set[str] = frozenset(),
 ) -> list[str]:
     """Return a list of concrete violation strings vs the profile thresholds.
 
@@ -145,9 +146,16 @@ def _check_violations(
     """
     violations = []
 
+    # V41: a fund (ETF, mutual fund, TASE fund number) is already a basket of
+    # many companies. Holding 100% in an S&P 500 fund is not a single-asset
+    # bet, so funds are exempt from the single-asset cap and each one counts
+    # as diversified on its own.
+
     # Single-asset concentration check.
     max_pct = profile_thresholds["max_single_asset_pct"]
     for symbol, pct in composition.items():
+        if symbol in funds:
+            continue
         if pct > max_pct:
             violations.append(
                 f"{symbol} is {pct:.1f}% of the portfolio, exceeding the "
@@ -156,7 +164,7 @@ def _check_violations(
 
     # Diversification check — only meaningful when we have priced assets.
     min_assets = profile_thresholds["min_assets_recommended"]
-    if portfolio_size > 0 and portfolio_size < min_assets:
+    if portfolio_size > 0 and portfolio_size < min_assets and not funds:
         violations.append(
             f"Portfolio holds {portfolio_size} asset(s); the {profile_name} "
             f"profile recommends at least {min_assets} for adequate diversification."
@@ -225,11 +233,13 @@ def risk_agent(state: PortfolioState) -> dict:
             }
         }
 
+    funds = {s for s in composition if get_sector(s) == FUND_SECTOR}
     violations = _check_violations(
         composition=composition,
         portfolio_size=len(composition),
         profile_thresholds=profile,
         profile_name=profile_name,
+        funds=funds,
     )
 
     # V20: deterministic gain/loss vs cost basis (only for held buy prices).

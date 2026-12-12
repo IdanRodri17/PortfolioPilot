@@ -26,7 +26,7 @@ import logging
 from typing import Dict, Tuple
 
 from app.graph.state import PortfolioState
-from app.tools.stock_data import get_sector
+from app.tools.stock_data import FUND_SECTOR, get_sector
 
 logger = logging.getLogger(__name__)
 
@@ -130,13 +130,34 @@ def macro_context_agent(state: PortfolioState) -> dict:
             }
         }
 
+    # V41: funds (ETFs, mutual funds, TASE fund numbers) are baskets of many
+    # companies, not a sector bet. A portfolio made only of funds has no sector
+    # concentration to report; in a mixed one the funds stay in the breakdown
+    # but never count as the "dominant sector".
+    if set(shares) == {FUND_SECTOR}:
+        return {
+            "macro_analysis": {
+                "sector_breakdown": {},
+                "dominant_sector": None,
+                "concentration": "low",
+                "diversification_score": 1.0,
+                "note": (
+                    "Every holding is a fund (a basket of many companies), so "
+                    "sector concentration does not apply."
+                ),
+            }
+        }
+
     # Sort largest-first so the breakdown and the dominant sector read naturally.
     ordered = dict(sorted(shares.items(), key=lambda kv: kv[1], reverse=True))
-    dominant_sector, dominant_pct = next(iter(ordered.items()))
+    dominant_sector, dominant_pct = next(
+        (s, p) for s, p in ordered.items() if s != FUND_SECTOR
+    )
 
     # Herfindahl-Hirschman index over sector fractions; diversification = 1 - HHI.
     # 0 for a single sector, approaching 1 as value spreads across many sectors.
-    hhi = sum((pct / 100) ** 2 for pct in ordered.values())
+    # The funds bucket counts as fully spread, so it adds nothing to the HHI.
+    hhi = sum((pct / 100) ** 2 for s, pct in ordered.items() if s != FUND_SECTOR)
     diversification_score = round(1 - hhi, 3)
 
     if dominant_pct >= _HIGH_CONCENTRATION_PCT:

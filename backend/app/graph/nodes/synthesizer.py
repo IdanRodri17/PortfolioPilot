@@ -234,7 +234,10 @@ def _format_macro_block(macro: dict) -> str:
     """
     breakdown = macro.get("sector_breakdown") if macro else None
     if not breakdown:
-        return "  (sector concentration unavailable — no priced holdings)"
+        note = macro.get("note") if macro else None
+        return f"- Summary: {note}" if note else (
+            "  (sector concentration unavailable — no priced holdings)"
+        )
     sector_lines = "\n".join(
         f"  - {sector}: {pct}%" for sector, pct in breakdown.items()
     )
