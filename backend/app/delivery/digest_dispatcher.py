@@ -30,6 +30,7 @@ from app.delivery.digest_renderers import (
     to_plain_text,
 )
 from app.delivery.snapshots import latest_snapshot, save_snapshot, snapshot_before
+from app.finance.brief import finance_lines_for_user
 from app.observability.tracing import build_run_config
 from app.tools.email_sender import send_email
 from app.tools.telegram_sender import send_telegram_message
@@ -150,6 +151,9 @@ async def run_digest(
 
     base_url = get_settings().public_app_base_url
     lang = ctx["language"]
+    if kind == "brief":
+        # V33: household finance lines (plain Python, never through the LLM).
+        facts["finance_lines"] = finance_lines_for_user(user_id, lang)
     telegram_html = render_digest_telegram(facts, narrative, base_url, lang=lang)
     out = {
         "kind": kind,

@@ -35,6 +35,7 @@ _S: dict[str, dict[str, str]] = {
         "brief_title": "📊 <b>Weekly brief</b> · {date}",
         "pulse_tag": "daily pulse",
         "brief_tag": "weekly brief",
+        "finance": "💼 Household finance",
         "value": "Portfolio value",
         "since": "Since {date}",
         "last_24h": "Last 24h",
@@ -65,6 +66,7 @@ _S: dict[str, dict[str, str]] = {
         "brief_title": "📊 התדריך השבועי · <b>{date}</b>",
         "pulse_tag": "דופק יומי",
         "brief_tag": "תדריך שבועי",
+        "finance": "💼 הכסף של הבית",
         "value": "שווי התיק",
         "since": "מאז {date}",
         "last_24h": "ב-24 השעות האחרונות",
@@ -259,6 +261,10 @@ def _telegram_lines(facts: dict, narrative: dict | None, lang: str) -> list[str]
         lines.append(f"💭 {_e(n['personal_note'])}")
     if facts.get("unpriced"):
         lines.append(f"<i>{_e(_t(lang, 'unpriced', symbols=', '.join(facts['unpriced'])))}</i>")
+    if facts["kind"] == "brief" and facts.get("finance_lines"):
+        # V33: household savings/insurance lines, computed from imported files.
+        lines += ["", f"<b>{_t(lang, 'finance')}</b>"]
+        lines += [_e(x) for x in facts["finance_lines"]]
     if facts["kind"] == "brief":
         lines += ["", f"<i>{_t(lang, 'not_advice')}</i>"]
     return lines

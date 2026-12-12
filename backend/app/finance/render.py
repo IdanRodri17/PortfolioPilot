@@ -48,7 +48,7 @@ def render_reminders_email(reminders: list[dict], base_url: str, lang: str | Non
 
 
 def finance_brief_lines(summary: dict, flags: list[dict], reminders: list[dict], lang: str | None) -> list[str]:
-    """A few plain lines for the weekly brief (wired in once the brief exists)."""
+    """A few plain lines for the weekly brief (see app/finance/brief.py)."""
     L = _lang(lang)
     h = summary["household"]
     if not h["savings_total_ils"] and not h["monthly_premiums_ils"]:
@@ -58,7 +58,7 @@ def finance_brief_lines(summary: dict, flags: list[dict], reminders: list[dict],
         out.append(f"חסכונות ארוכי טווח של משק הבית: {_ils(h['savings_total_ils'])}.")
         if h["growth_known"]:
             sign = "+" if h["growth_ils"] >= 0 else "-"
-            out.append(f"שינוי מאז הדוח הקודם: {sign}{_ils(abs(h['growth_ils']))}.")
+            out.append(f"שינוי מאז הייבוא הקודם: {sign}{_ils(abs(h['growth_ils']))}.")
         if h["monthly_premiums_ils"]:
             out.append(f"ביטוחים: {_ils(h['monthly_premiums_ils'])} בחודש.")
         warn = [f for f in flags if f["level"] == "warn"]
@@ -70,7 +70,7 @@ def finance_brief_lines(summary: dict, flags: list[dict], reminders: list[dict],
         out.append(f"Household long-term savings: {_ils(h['savings_total_ils'])}.")
         if h["growth_known"]:
             sign = "+" if h["growth_ils"] >= 0 else "-"
-            out.append(f"Change since the previous report: {sign}{_ils(abs(h['growth_ils']))}.")
+            out.append(f"Change since the previous import: {sign}{_ils(abs(h['growth_ils']))}.")
         if h["monthly_premiums_ils"]:
             out.append(f"Insurance: {_ils(h['monthly_premiums_ils'])} a month.")
         warn = [f for f in flags if f["level"] == "warn"]
