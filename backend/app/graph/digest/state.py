@@ -37,6 +37,7 @@ class DigestState(TypedDict, total=False):
     market: Dict[str, dict]
     benchmarks: List[dict]
     fx_usd_ils: float | None
+    fx_change_pct: float | None  # V35: USD/ILS move over the window
     events: List[dict]
     week_changes: Dict[str, float | None]
     watchlist_changes: Dict[str, float | None]

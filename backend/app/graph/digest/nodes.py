@@ -50,6 +50,7 @@ logger = logging.getLogger(__name__)
 
 # S&P 500 for the US side, TA-125 for the Israeli side (yfinance symbols).
 BENCHMARKS = (("SPY", "S&P 500"), ("^TA125.TA", "TA-125"))
+FX_SYMBOL = "ILS=X"  # shekels per dollar
 MAX_ATTEMPTS = 2  # write_digest runs at most twice (one retry after the check)
 
 
@@ -84,6 +85,13 @@ def _fetch_market_sync(state: DigestState) -> dict:
     today = date.fromisoformat(state["as_of"])
     out: dict = {"market": _fetch_market(holdings)}
     out["fx_usd_ils"] = usd_ils_rate() if fx_rate_is_live() else None
+    # V35: how the dollar moved against the shekel over the same window, so
+    # the message can say what the move was worth in shekels.
+    out["fx_change_pct"] = (
+        fetch_period_change(FX_SYMBOL, 1 if kind == "pulse" else 7)
+        if out["fx_usd_ils"]
+        else None
+    )
 
     stocks = [s for s in holdings if not is_crypto(s)]
     days = logic.PULSE_EVENT_DAYS if kind == "pulse" else logic.BRIEF_EVENT_DAYS
@@ -121,7 +129,13 @@ def fetch_market_failed(state: DigestState, error: NodeError) -> Command:
     ends the run, so it routes on explicitly with Command(goto=...)."""
     logger.warning("digest fetch_market failed for %s: %s", state.get("user_id"), error.error)
     return Command(
-        update={"market": {}, "benchmarks": [], "fx_usd_ils": None, "events": []},
+        update={
+            "market": {},
+            "benchmarks": [],
+            "fx_usd_ils": None,
+            "fx_change_pct": None,
+            "events": [],
+        },
         goto="compute_deltas",
     )
 
@@ -136,6 +150,7 @@ def compute_deltas(state: DigestState) -> dict:
         benchmarks=state.get("benchmarks") or [],
         events=state.get("events") or [],
         fx_usd_ils=state.get("fx_usd_ils"),
+        fx_change_pct=state.get("fx_change_pct"),
         as_of=state["as_of"],
     )
     if state["kind"] == "pulse":

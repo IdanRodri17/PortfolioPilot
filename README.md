@@ -327,6 +327,8 @@ A lighter schedule than a full report every day: a short **pulse** after each US
 | Content | Value in $ and ₪, S&P 500 / TA-125, up to 3 movers (±2%) with a "why" from the news, earnings or ex-dividend dates in the next 2 days | Best and worst holding, up to 3 explained moves, sectors, concentration over your limit, watchlist moves, next week's events, a short summary |
 | Language | Your report language (`he` by default) | Same |
 
+**Layout (V35).** Both channels show the value, the change, a few context lines and then named sections (what moved, mix, household money, coming up). In Hebrew the shekel figure leads and the message says how much of the move was the dollar: the shekel change is `(1 + usd%) * (1 + usd/ils%) - 1`, using the USD/ILS move over the same window (`ILS=X`). ETFs and mutual funds (yfinance `quoteType`, or an Israeli fund number such as `5124573.TA`) are treated as baskets: no sector line, no concentration warning, and no best/worst line for a one-fund portfolio. The email subject carries the move and the value.
+
 Turn it on in **Settings → What to send → Daily pulse + weekly brief** (the in-process scheduler picks it up; the frequency setting is ignored in this mode). The same panel has preview buttons.
 
 To build one right now from the backend container:
