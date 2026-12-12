@@ -329,6 +329,8 @@ A lighter schedule than a full report every day: a short **pulse** after each US
 
 **Layout (V35).** Both channels show the value, the change, a few context lines and then named sections (what moved, mix, household money, coming up). In Hebrew the shekel figure leads and the message says how much of the move was the dollar: the shekel change is `(1 + usd%) * (1 + usd/ils%) - 1`, using the USD/ILS move over the same window (`ILS=X`). ETFs and mutual funds (yfinance `quoteType`, or an Israeli fund number such as `5124573.TA`) are treated as baskets: no sector line, no concentration warning, and no best/worst line for a one-fund portfolio. The email subject carries the move and the value.
 
+**All of the household's money (V36).** `/finance` opens with one total: each linked login's portfolio (latest snapshot, converted at the live USD/ILS rate) plus every savings account (the V34 estimate when there is one). It is split into *available today* (the portfolio, study funds past six years, investment provident funds) and *locked* (pension, provident, managers' insurance, younger study funds). A joint portfolio entered by both partners counts once. One point per household per day is kept in `networth_points`, so the page and the Sunday brief show the change over about a month (`GET /api/finance/networth`). No point is stored on a day without a live dollar rate.
+
 Turn it on in **Settings → What to send → Daily pulse + weekly brief** (the in-process scheduler picks it up; the frequency setting is ignored in this mode). The same panel has preview buttons.
 
 To build one right now from the backend container:

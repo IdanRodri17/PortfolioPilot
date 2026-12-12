@@ -27,6 +27,7 @@ import {
   deletePolicy,
   downloadTemplate,
   getHousehold,
+  getNetWorth,
   inviteMember,
   joinHousehold,
   leaveHousehold,
@@ -43,6 +44,8 @@ import type {
   Household,
   ImportPreview,
   InsurancePolicy,
+  NetWorthPart,
+  NetWorthResponse,
   RefundStatus,
   SavingsAccount,
   SavingsKind,
@@ -173,6 +176,7 @@ export default function FinancePage() {
           <p className="text-sm text-muted">טוען…</p>
         ) : (
           <>
+            <NetWorthCard reloadKey={h} />
             <Totals h={h} memberFilter={memberFilter} setMemberFilter={setMemberFilter} />
             <Reminders h={h} memberName={memberName} run={run} />
             <Flags h={h} memberName={memberName} />
@@ -199,6 +203,90 @@ export default function FinancePage() {
 }
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
+
+// ─── all of the household's money (V36) ─────────────────────────────────────
+
+const PART_LABELS: Record<NetWorthPart, string> = {
+  portfolio: "תיק ההשקעות",
+  pension: "פנסיה",
+  hishtalmut_liquid: "השתלמות נזילה",
+  hishtalmut_locked: "השתלמות (עוד לא נזילה)",
+  gemel: "קופת גמל",
+  gemel_invest: "גמל להשקעה",
+  managers_insurance: "ביטוח מנהלים",
+  other: "אחר",
+};
+const LIQUID: NetWorthPart[] = ["portfolio", "hishtalmut_liquid", "gemel_invest"];
+
+function NetWorthCard({ reloadKey }: { reloadKey: unknown }) {
+  const [data, setData] = useState<NetWorthResponse | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    getNetWorth()
+      .then((x) => {
+        if (!cancelled) setData(x);
+      })
+      .catch((e) => {
+        if (!cancelled) setErr(e instanceof Error ? e.message : String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+  if (err) return null;
+  if (!data) return null;
+  const n = data.networth;
+  if (!n.total_ils) return null;
+  const parts = (Object.entries(n.parts) as [NetWorthPart, number][]).filter(([, v]) => v > 0);
+  const liquidParts = parts.filter(([k]) => LIQUID.includes(k));
+  const lockedParts = parts.filter(([k]) => !LIQUID.includes(k));
+  const stale = n.portfolios.find((p) => p.as_of && !p.live);
+  return (
+    <section className={SECTION}>
+      <h2 className={H2}>כל הכסף של הבית</h2>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Stat label="סך הכל" value={nis(n.total_ils)} />
+        <Stat label="זמין היום" value={nis(n.liquid_ils)} />
+        <Stat label="נעול (פנסיה וכו׳)" value={nis(n.locked_ils)} />
+        <Stat
+          label={data.change ? `שינוי מאז ${d(data.change.since)}` : "שינוי בחודש"}
+          value={data.change ? signedNis(data.change.change_ils) : "—"}
+          tone={data.change ? (data.change.change_ils >= 0 ? "pos" : "neg") : undefined}
+        />
+      </div>
+      {n.total_ils > 0 && (
+        <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-inset" aria-hidden>
+          <div className="bg-forest" style={{ width: `${(n.liquid_ils / n.total_ils) * 100}%` }} />
+        </div>
+      )}
+      <div className="mt-4 grid gap-2 text-sm text-muted sm:grid-cols-2">
+        <div>
+          <div className="mb-1 text-xs text-faint">זמין</div>
+          {liquidParts.length === 0 ? "—" : liquidParts.map(([k, v]) => (
+            <div key={k}>
+              {PART_LABELS[k]}: <span className="text-ink">{nis(v)}</span>
+            </div>
+          ))}
+        </div>
+        <div>
+          <div className="mb-1 text-xs text-faint">נעול</div>
+          {lockedParts.length === 0 ? "—" : lockedParts.map(([k, v]) => (
+            <div key={k}>
+              {PART_LABELS[k]}: <span className="text-ink">{nis(v)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="mt-3 text-xs text-faint">
+        {n.portfolio_missing_fx && "התיק לא נכלל כי שער הדולר לא זמין כרגע. "}
+        {stale && `שווי התיק לפי הדוח האחרון מ-${d(stale.as_of)}. `}
+        {n.portfolios.some((p) => p.owners.length > 1) && "תיק משותף נספר פעם אחת. "}
+        {!data.change && "השינוי החודשי יופיע אחרי חודש של נתונים."}
+      </p>
+    </section>
+  );
+}
 
 // ─── totals ────────────────────────────────────────────────────────────────
 

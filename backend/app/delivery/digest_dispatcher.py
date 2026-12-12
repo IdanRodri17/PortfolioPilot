@@ -153,7 +153,10 @@ async def run_digest(
     lang = ctx["language"]
     if kind == "brief":
         # V33: household finance lines (plain Python, never through the LLM).
-        facts["finance_lines"] = finance_lines_for_user(user_id, lang)
+        fx = facts.get("fx") or {}
+        facts["finance_lines"] = finance_lines_for_user(
+            user_id, lang, portfolio_usd=facts.get("total_usd"), usd_ils=fx.get("usd_ils")
+        )
     telegram_html = render_digest_telegram(facts, narrative, base_url, lang=lang)
     out = {
         "kind": kind,
