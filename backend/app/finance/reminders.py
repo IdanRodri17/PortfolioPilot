@@ -27,7 +27,7 @@ from app.core.config import get_settings
 from app.db.base import SessionLocal
 from app.db.finance_models import HouseholdMember
 from app.db.models import User
-from app.finance import forgotten_store, goals_store, logic, money_calendar, networth_store, nudge_store, nudges
+from app.finance import deposit_store, forgotten_store, goals_store, logic, money_calendar, networth_store, nudge_store, nudges
 from app.finance.render import render_reminders_email, render_reminders_telegram
 from app.tools.email_sender import send_email
 from app.tools.telegram_sender import send_telegram_message
@@ -52,6 +52,7 @@ def collect_reminders(db, owner: str, h: dict, today) -> list[dict]:
     reminders += _forgotten_reminders(db, h, today)  # V40: yearly הר הכסף check
     reminders += _child_fund_reminders(db, owner, today)  # V41
     reminders += _calendar_reminders(db, owner, h, today)  # V42
+    reminders += _deposit_reminders(db, owner, h, today)  # V43
     return reminders
 
 
@@ -163,6 +164,16 @@ def _calendar_reminders(db, owner: str, h: dict, today) -> list[dict]:
     except Exception:  # noqa: BLE001 — the other reminders still go out
         db.rollback()
         logger.exception("calendar reminders failed for %s", owner)
+        return []
+
+
+def _deposit_reminders(db, owner: str, h: dict, today) -> list[dict]:
+    """V43: missing or short pension deposits, and an employee share under 7%."""
+    try:
+        return deposit_store.deposit_reminders(db, h, today)
+    except Exception:  # noqa: BLE001 — the other reminders still go out
+        db.rollback()
+        logger.exception("deposit reminders failed for %s", owner)
         return []
 
 
