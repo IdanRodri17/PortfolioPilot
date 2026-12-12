@@ -53,6 +53,7 @@ def collect_reminders(db, owner: str, h: dict, today) -> list[dict]:
     reminders += _child_fund_reminders(db, owner, today)  # V41
     reminders += _calendar_reminders(db, owner, h, today)  # V42
     reminders += _deposit_reminders(db, owner, h, today)  # V43
+    reminders += _fee_reminders(db, owner, h, today)  # V44
     return reminders
 
 
@@ -174,6 +175,21 @@ def _deposit_reminders(db, owner: str, h: dict, today) -> list[dict]:
     except Exception:  # noqa: BLE001 — the other reminders still go out
         db.rollback()
         logger.exception("deposit reminders failed for %s", owner)
+        return []
+
+
+def _fee_reminders(db, owner: str, h: dict, today) -> list[dict]:
+    """V44: fees clearly above similar funds, or a return after fees that trails them."""
+    from app.finance import fund_fees
+
+    try:
+        out = []
+        for c in fund_fees.compare_accounts(db, h["accounts"]):
+            out += fund_fees.fee_reminders(c, today)
+        return out
+    except Exception:  # noqa: BLE001 — the other reminders still go out
+        db.rollback()
+        logger.exception("fee reminders failed for %s", owner)
         return []
 
 
