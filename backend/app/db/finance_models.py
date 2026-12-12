@@ -194,3 +194,25 @@ class TaxYear(Base):
     updated_at = Column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class NetWorthPoint(Base):
+    """V36: one day's "all of the household's money", so the app can show
+    the change over a month. One row per household owner per day (upserted)."""
+
+    __tablename__ = "networth_points"
+    __table_args__ = (UniqueConstraint("owner_user_id", "as_of", name="uq_networth_owner_day"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    owner_user_id = Column(
+        String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    as_of = Column(Date, nullable=False)
+    total_ils = Column(Float, nullable=False)
+    liquid_ils = Column(Float, nullable=False)
+    portfolio_ils = Column(Float, nullable=False)
+    savings_ils = Column(Float, nullable=False)
+    parts = Column(_JSON, nullable=False, default=dict)
+    recorded_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
