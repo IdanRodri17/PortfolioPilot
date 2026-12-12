@@ -273,6 +273,21 @@ the bottom third. It never names another fund. Refetched about monthly
 `docker compose exec backend python -m app.finance.fund_fees check gemel <fund number>`.
 Routes: `GET /api/finance/fees`, `POST /api/finance/fees/refresh`.
 
+**Refunds after a job change or with two employers (V45).** The "החזרים אחרי
+החלפת עבודה או שני מעסיקים" card lists, per member, the past years worth
+checking. Income tax: the reasons from the tax-year facts (two employers
+without coordination, a job change, months without work, reserve credit
+points), when the year's 6-year window closes, and a form 135 document list to
+tick off. National Insurance, separate and not automatic: any year with two
+employers or more, 7 years back. Fill in the monthly salary at the main
+employer and from all employers; for 2026 a main salary under 7,703 ₪ or a
+total over 51,910 ₪ a month points to over-deduction (Kol Zchut, checked
+12/12/2026; other years' lines aren't stored). Reminders: one National
+Insurance refund note per year, the last call for the year closing this
+December, and this year's National Insurance coordination (tax coordination
+doesn't replace it). Information only. Routes: `GET /api/finance/job-refunds`,
+`PUT /api/finance/job-refunds/{member_id}/{year}`.
+
 ### Known limits
 
 The real column headers of both exports and the clearing house XML tags were
