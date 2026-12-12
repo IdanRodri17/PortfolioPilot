@@ -86,3 +86,23 @@ class FundIdIn(BaseModel):
     """V34: link an account to its public fund number (or clear it)."""
 
     fund_id: Optional[str] = Field(default=None, pattern=r"^\d{3,8}$")
+
+
+GoalPart = Literal[
+    "portfolio", "pension", "hishtalmut_liquid", "hishtalmut_locked", "gemel",
+    "gemel_invest", "managers_insurance", "other",
+]
+
+
+class GoalIn(BaseModel):
+    """V39: a savings goal. `counts` = which parts of the household's money count."""
+
+    name: str = Field(min_length=1, max_length=60)
+    target_ils: float = Field(gt=0)
+    target_date: Optional[date] = None
+    counts: list[GoalPart] = Field(
+        default_factory=lambda: ["portfolio", "hishtalmut_liquid", "gemel_invest"], min_length=1
+    )
+    monthly_deposit_ils: Optional[float] = Field(default=None, ge=0)
+    deposit_day: Optional[int] = Field(default=None, ge=1, le=28)
+    expected_return_pct: float = Field(default=4.0, ge=-20, le=30)

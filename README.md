@@ -335,6 +335,8 @@ A lighter schedule than a full report every day: a short **pulse** after each US
 
 **Tax if you sold today (V38).** `/portfolio` takes an optional buy date per holding and has an "Estimate the tax" card (`GET /api/portfolio/{user_id}/tax-estimate`); the monthly summary carries the same line. It is a planning estimate under simplified Israeli rules (`app/finance/gains_tax.py`): 25% on the net gain, losses offsetting gains; dollar assets use the dollar gain at today's rate, capped at the shekel gain when the buy date (and so the buy-day rate) is known; shekel assets use the nominal gain, an upper bound because the inflation deduction isn't applied. Surtax is not included.
 
+**Savings goals (V39).** `/finance` has a goals section (`/api/finance/goals`, CRUD). A goal has a target in shekels, an optional date, and the parts of the household's money that count toward it (portfolio, liquid hishtalmut and investment gemel by default). The page and the monthly summary show progress, the monthly deposit needed to reach the target on time at the expected yearly return (4% by default), or the estimated month it will be reached. With a planned monthly deposit and a deposit day, the daily reminder job sends one nudge per month when, a few days after that day, snapshots show less than 90% of the plan went into the portfolio (`app/finance/goals.py`, `goals_store.py`). Deposits are read from portfolio snapshots, so a buy shows only after the next report or digest.
+
 Turn it on in **Settings → What to send → Daily pulse + weekly brief** (the in-process scheduler picks it up; the frequency setting is ignored in this mode). The same panel has preview buttons.
 
 To build one right now from the backend container:
