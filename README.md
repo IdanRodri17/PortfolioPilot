@@ -300,6 +300,19 @@ one when the balance is older than 45 days. After a rate decision set
 `BOI_RATE_PCT` (default 3.25, November 2026). Routes: `GET`/`PUT
 /api/finance/cash`.
 
+**Reserve-duty benefits outside the IDF grants (V47).** Under the reserve
+centre, "מילואים: ארנונה, משכנתא ודירה בהנחה" uses the reserve days already
+entered plus two facts (owns a home, registered for arnona) to show: up to 5%
+off arnona with an active reservist certificate, up to 25% on 100 m² for
+commanders (discretionary, apply to the municipality); the eligibility-loan
+top-up of up to 10% (80 days in six years, 60 for fighters; banks may differ);
+priority in the discounted-housing lotteries for 60+ order-8 days between
+7/10/2023 and 30/4/2026; and, with a child under 14, a spouse-days line to
+check with HR (confirmed for 2025 service only). One yearly arnona reminder
+until the request is marked. Sources: Kol Zchut, Bizportal (26/11/2026), Makor
+Rishon, checked 12/12/2026. Routes: `GET /api/finance/reserve-benefits`,
+`PUT /api/finance/reserve-benefits/{member_id}`.
+
 ### Known limits
 
 The real column headers of both exports and the clearing house XML tags were
