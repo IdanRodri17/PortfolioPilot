@@ -8,6 +8,10 @@ Schedule (digest_mode == "pulse_brief"):
     pulse  Tuesday-Saturday mornings, after each US/TASE trading day.
     brief  on DeliveryPreference.brief_weekday (default Sunday) instead of a pulse.
     Monday has neither (Sunday had no trading to report on).
+    monthly (V37) on the 1st of the month, whatever the weekday, instead of
+           that day's pulse or brief.
+
+digest_mode == "monthly" (V37) sends only the monthly summary, on the 1st.
 Both go out at send_time_local in the user's timezone, through the same
 _is_due / last_sent_at idempotency as the other delivery modes.
 """
@@ -43,8 +47,14 @@ DEFAULT_BRIEF_WEEKDAY = 6  # Sunday
 _DEFAULT_TZ = "Asia/Jerusalem"
 
 
-def digest_kind_for(weekday: int, brief_weekday: int | None) -> str | None:
-    """Which message (if any) a pulse_brief user gets on this local weekday."""
+def digest_kind_for(
+    weekday: int, brief_weekday: int | None, day_of_month: int | None = None
+) -> str | None:
+    """Which message (if any) a pulse_brief user gets on this local day.
+
+    V37: the 1st of the month gets the monthly summary instead."""
+    if day_of_month == 1:
+        return "monthly"
     bw = DEFAULT_BRIEF_WEEKDAY if brief_weekday is None else brief_weekday
     if weekday == bw:
         return "brief"
@@ -88,6 +98,11 @@ def _load_context(user_id: str, kind: str, now: datetime) -> dict:
             ctx["prev_snapshot"] = snapshot_before(
                 db, user_id, now - timedelta(hours=12)
             ) or latest_snapshot(db, user_id)
+        elif kind == "monthly":
+            # About a month ago (27-40 days); otherwise estimated from prices.
+            ctx["week_snapshot"] = snapshot_before(
+                db, user_id, now - timedelta(days=27), not_older_than=now - timedelta(days=40)
+            )
         else:
             # About a week ago; older than 10 days isn't "this week" any more,
             # so the brief then estimates the week from prices instead.
@@ -124,7 +139,7 @@ async def run_digest(
     send=False is a dry run: nothing is sent, no snapshot is saved, nothing is
     stamped. It still calls the LLM and Tavily (news is cached per day).
     """
-    if kind not in ("pulse", "brief"):
+    if kind not in ("pulse", "brief", "monthly"):
         raise ValueError(f"unknown digest kind {kind!r}")
     now = now or datetime.now(timezone.utc)
     ctx = _load_context(user_id, kind, now)
@@ -151,7 +166,7 @@ async def run_digest(
 
     base_url = get_settings().public_app_base_url
     lang = ctx["language"]
-    if kind == "brief":
+    if kind in ("brief", "monthly"):
         # V33: household finance lines (plain Python, never through the LLM).
         fx = facts.get("fx") or {}
         facts["finance_lines"] = finance_lines_for_user(

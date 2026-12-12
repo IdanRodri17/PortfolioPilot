@@ -429,8 +429,10 @@ def fetch_period_change(symbol: str, days: int = 7) -> float | None:
     an index like ^TA125.TA works as is. Never raises: any failure is None and
     the brief just leaves that line out.
     """
+    # V37: the monthly summary needs 30 days, which "1mo" doesn't always cover.
+    period = "1mo" if days <= 20 else "3mo"
     try:
-        hist = yf.Ticker(_history_symbol(symbol)).history(period="1mo")
+        hist = yf.Ticker(_history_symbol(symbol)).history(period=period)
     except Exception:  # noqa: BLE001 — network, rate limit, unknown ticker
         return None
     if hist is None or hist.empty or "Close" not in hist:

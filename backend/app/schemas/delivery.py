@@ -40,7 +40,7 @@ Cadence = Literal["daily", "every_n_days", "weekly"]
 # graph); "changes_only" = a lightweight what-changed-since-last-report digest.
 # V31: "pulse_brief" = a short daily pulse (Tue-Sat) + a weekly brief on
 # brief_weekday, both from digest_graph. `cadence` is ignored in that mode.
-DigestMode = Literal["full", "changes_only", "pulse_brief"]
+DigestMode = Literal["full", "changes_only", "pulse_brief", "monthly"]
 
 
 class DeliveryPreferenceRequest(BaseModel):
@@ -85,7 +85,8 @@ class DeliveryPreferenceRequest(BaseModel):
         default="full",
         description="'full' = the full AI report; 'changes_only' = a lightweight "
         "what-changed-since-last-report digest (cheap, no graph run); "
-        "'pulse_brief' = daily pulse Tue-Sat + weekly brief on brief_weekday.",
+        "'pulse_brief' = daily pulse Tue-Sat + weekly brief on brief_weekday "
+        "(+ the monthly summary on the 1st); 'monthly' = only the monthly summary.",
     )
     brief_weekday: int = Field(
         default=6,

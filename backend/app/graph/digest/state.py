@@ -11,7 +11,7 @@ week_snapshot, concentration_pct, as_of.
 
 from typing import Annotated, Any, Dict, List, Literal, TypedDict
 
-DigestKind = Literal["pulse", "brief"]
+DigestKind = Literal["pulse", "brief", "monthly"]
 
 
 def merge_dicts(left: dict | None, right: dict | None) -> dict:

@@ -39,6 +39,11 @@ DEFAULT_CONCENTRATION_PCT = 35.0
 
 PULSE_EVENT_DAYS = 2
 BRIEF_EVENT_DAYS = 7
+MONTHLY_EVENT_DAYS = 31
+
+# V37: the window each kind covers, in calendar days.
+PERIOD_DAYS = {"pulse": 1, "brief": 7, "monthly": 30}
+EVENT_DAYS = {"pulse": PULSE_EVENT_DAYS, "brief": BRIEF_EVENT_DAYS, "monthly": MONTHLY_EVENT_DAYS}
 
 
 # ─── helpers ───────────────────────────────────────────────────────────
@@ -243,8 +248,10 @@ def build_brief_facts(
     fx_usd_ils: float | None,
     as_of: str,
     fx_change_pct: float | None = None,
+    kind: str = "brief",
 ) -> dict:
-    """Every number the weekly brief shows. JSON-ready.
+    """Every number the weekly brief (or, V37, the monthly summary) shows.
+    JSON-ready. For "monthly" every window below is 30 days instead of 7.
 
     week_changes / watchlist_changes: {symbol: % over 7 days or None}.
     benchmarks: [{name, symbol, change_pct}] over the same 7 days.
@@ -310,9 +317,9 @@ def build_brief_facts(
     )[:5]
 
     return {
-        "kind": "brief",
+        "kind": kind,
         "as_of": as_of,
-        "period_days": 7,
+        "period_days": PERIOD_DAYS.get(kind, 7),
         "total_usd": total,
         "total_ils": total_ils,
         "fx": _fx_block(fx_usd_ils, fx_change_pct),

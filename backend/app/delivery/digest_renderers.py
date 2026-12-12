@@ -46,6 +46,11 @@ _S: dict[str, dict[str, str]] = {
         "brief_title": "📊 <b>Weekly brief</b> · {date}",
         "pulse_tag": "daily pulse",
         "brief_tag": "weekly brief",
+        "monthly_title": "🗓️ <b>Monthly summary</b> · {date}",
+        "monthly_tag": "monthly summary",
+        "this_month": "This month",
+        "this_month_est": "This month (estimated from prices)",
+        "events_month": "📅 The month ahead",
         "finance": "💼 Household finance",
         "value": "Portfolio value",
         "since": "Since {date}",
@@ -87,6 +92,11 @@ _S: dict[str, dict[str, str]] = {
         "brief_title": "📊 התדריך השבועי · <b>{date}</b>",
         "pulse_tag": "דופק יומי",
         "brief_tag": "תדריך שבועי",
+        "monthly_title": "🗓️ הסיכום החודשי · <b>{date}</b>",
+        "monthly_tag": "סיכום חודשי",
+        "this_month": "החודש",
+        "this_month_est": "החודש (הערכה לפי המחירים)",
+        "events_month": "📅 בחודש הקרוב",
         "finance": "💼 הכסף של הבית",
         "value": "שווי התיק",
         "since": "מאז {date}",
@@ -146,6 +156,25 @@ def _dm(iso: str | None) -> str:
     return f"{iso[8:10]}.{iso[5:7]}"
 
 
+_MONTHS = {
+    "he": ("ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט",
+           "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"),
+    "en": ("January", "February", "March", "April", "May", "June", "July",
+           "August", "September", "October", "November", "December"),
+}
+
+
+def _month_covered(iso: str | None, lang: str) -> str:
+    """The month a summary sent on 2026-12-01 covers: "נובמבר 2026". Sent on any
+    other day (a manual run), the current month so far."""
+    if not iso or len(iso) < 10:
+        return iso or ""
+    y, m, d = int(iso[:4]), int(iso[5:7]), int(iso[8:10])
+    if d <= 3:
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    return f"{_MONTHS[_l(lang)][m - 1]} {y}"
+
+
 def _ils(v) -> str:
     return f"₪{float(v):,.0f}"
 
@@ -190,6 +219,8 @@ def _change_label(facts, lang) -> str:
     c = facts.get("change") or {}
     if facts["kind"] == "brief":
         return _t(lang, "this_week" if c.get("basis") == "snapshot" else "this_week_est")
+    if facts["kind"] == "monthly":
+        return _t(lang, "this_month" if c.get("basis") == "snapshot" else "this_month_est")
     if c.get("since"):
         return _t(lang, "since", date=_dm(c["since"]))
     return _t(lang, "last_24h")
@@ -275,11 +306,15 @@ def _view(facts: dict, narrative: dict | None, lang: str) -> dict:
     Telegram-HTML (escaped text, <b>/<i> only)."""
     n = narrative or {}
     kind = facts["kind"]
-    title_key = "pulse_title" if kind == "pulse" else "brief_title"
+    title_key = f"{kind}_title"
     main, secondary = _hero(facts, lang)
     view = {
-        "title": _t(lang, title_key, date=_dm(facts["as_of"])),
-        "tag": _t(lang, "pulse_tag" if kind == "pulse" else "brief_tag"),
+        "title": _t(
+            lang,
+            title_key,
+            date=_month_covered(facts["as_of"], lang) if kind == "monthly" else _dm(facts["as_of"]),
+        ),
+        "tag": _t(lang, f"{kind}_tag"),
         "quiet": bool(kind == "pulse" and facts.get("quiet")),
         "headline": _e(n["headline"]) if n.get("headline") else None,
         "value_label": _t(lang, "value"),
@@ -288,7 +323,7 @@ def _view(facts: dict, narrative: dict | None, lang: str) -> dict:
         "change": _change(facts, lang),
         "context": [],
         "sections": [],
-        "footer": _t(lang, "not_advice") if kind == "brief" else None,
+        "footer": _t(lang, "not_advice") if kind != "pulse" else None,
     }
     if view["quiet"]:
         view["headline"] = _e(_t(lang, "quiet"))
@@ -351,7 +386,7 @@ def _view(facts: dict, narrative: dict | None, lang: str) -> dict:
     if n.get("watch_next"):
         ahead.append(f"👀 {_e(n['watch_next'])}")
     if ahead:
-        heading = _t(lang, "events_soon" if kind == "pulse" else "events_week")
+        heading = _t(lang, {"pulse": "events_soon", "brief": "events_week"}.get(kind, "events_month"))
         sections.append({"heading": heading, "lines": ahead})
 
     extra: list[str] = []
@@ -523,8 +558,16 @@ def render_digest_email(
 
 
 DIGEST_SUBJECTS = {
-    "en": {"pulse": "Your daily pulse", "brief": "Your weekly portfolio brief"},
-    "he": {"pulse": "הדופק היומי של התיק", "brief": "התדריך השבועי של התיק"},
+    "en": {
+        "pulse": "Your daily pulse",
+        "brief": "Your weekly portfolio brief",
+        "monthly": "Your monthly money summary",
+    },
+    "he": {
+        "pulse": "הדופק היומי של התיק",
+        "brief": "התדריך השבועי של התיק",
+        "monthly": "הסיכום החודשי של הכסף",
+    },
 }
 
 
