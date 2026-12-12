@@ -1,0 +1,349 @@
+"use client";
+
+/**
+ * Child savings ("חיסכון לכל ילד") on /finance: one card per child with the
+ * forecast at 18 and 21 (with and without the parent top-up), the choices at
+ * 18, alerts and grant dates. Its own component so finance/page.tsx only
+ * grows by one line.
+ */
+
+import { useEffect, useState } from "react";
+import {
+  addChild,
+  deleteChild,
+  getChildren,
+  updateChild,
+  type Child,
+  type ChildInput,
+  type ChildrenResponse,
+  type HeldAt,
+  type RiskTrack,
+} from "@/lib/childSavingsApi";
+
+type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
+
+const SECTION = "rounded-[4px] border border-line bg-card p-5";
+const H2 = "text-xs font-semibold uppercase tracking-[0.12em] text-faint";
+const BTN =
+  "rounded-[3px] border border-line bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest disabled:opacity-50";
+const BTN_PRIMARY =
+  "rounded-[3px] bg-forest px-3 py-1.5 text-sm text-white transition-opacity hover:opacity-90 disabled:opacity-50";
+const INPUT = "rounded-[3px] border border-line bg-inset px-2 py-1 text-sm text-ink";
+
+const nis = (n: number | null | undefined) =>
+  n == null ? "—" : `₪${Math.round(n).toLocaleString("he-IL")}`;
+const mmyyyy = (s: string | null | undefined) => {
+  if (!s) return "—";
+  const [y, m] = s.split("-");
+  return `${m}/${y}`;
+};
+
+const TRACKS: { value: RiskTrack; label: string }[] = [
+  { value: "low", label: "סיכון נמוך" },
+  { value: "medium", label: "סיכון בינוני" },
+  { value: "high", label: "סיכון גבוה" },
+  { value: "unknown", label: "לא יודעים" },
+];
+
+export default function ChildSavingsCard({ reloadKey, run }: { reloadKey: unknown; run: Run }) {
+  const [data, setData] = useState<ChildrenResponse | null>(null);
+  const [editing, setEditing] = useState<Child | "new" | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    getChildren()
+      .then((x) => {
+        if (!cancelled) setData(x);
+      })
+      .catch(() => {
+        if (!cancelled) setData(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey, tick]);
+  const reload = () => setTick((t) => t + 1);
+  if (data === null) return null;
+  const { children, rules } = data;
+
+  return (
+    <section className={SECTION}>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className={H2}>חיסכון לכל ילד</h2>
+        {editing === null && (
+          <button className={BTN} onClick={() => setEditing("new")}>
+            הוספת ילד
+          </button>
+        )}
+      </div>
+
+      {children.length === 0 && editing === null && (
+        <div className="space-y-1 text-sm text-muted">
+          <p>
+            ביטוח לאומי מפקיד {nis(rules.state_monthly_ils)} בחודש לכל ילד עד גיל 18, ואפשר להוסיף עוד{" "}
+            {nis(rules.parent_topup_ils)} מקצבת הילדים. כשיהיה ילד, אפשר להוסיף אותו כאן ואראה כמה יצטבר עד 18 ו-21,
+            אם כדאי להפעיל את התוספת ואם המסלול מתאים לגיל.
+          </p>
+        </div>
+      )}
+
+      <div className="space-y-4">
+        {children.map((c) =>
+          editing !== "new" && editing?.id === c.id ? (
+            <ChildForm
+              key={c.id}
+              initial={c}
+              onCancel={() => setEditing(null)}
+              onSave={(body) =>
+                run(() => updateChild(c.id, body), "הפרטים עודכנו").then(() => {
+                  setEditing(null);
+                  reload();
+                })
+              }
+            />
+          ) : (
+            <ChildRow
+              key={c.id}
+              c={c}
+              onEdit={() => setEditing(c)}
+              onDelete={() => run(() => deleteChild(c.id), "הילד הוסר").then(reload)}
+            />
+          ),
+        )}
+        {editing === "new" && (
+          <ChildForm
+            onCancel={() => setEditing(null)}
+            onSave={(body) =>
+              run(() => addChild(body), "נשמר").then(() => {
+                setEditing(null);
+                reload();
+              })
+            }
+          />
+        )}
+      </div>
+
+      <p className="mt-4 text-xs text-faint">
+        התחזיות הן הערכה: תשואה שנתית משוערת לפי המסלול (בנק {rules.assumed_return_pct.bank}%, נמוך{" "}
+        {rules.assumed_return_pct.low}%, בינוני {rules.assumed_return_pct.medium}%, גבוה{" "}
+        {rules.assumed_return_pct.high}%), לפני אינפלציה ולפני מס רווחי הון, וסכומי {rules.as_of.slice(0, 4)} בלי
+        שינוי. הכללים לפי{" "}
+        <a className="underline" href={rules.sources[0]} target="_blank" rel="noreferrer">
+          ביטוח לאומי
+        </a>
+        .
+      </p>
+    </section>
+  );
+}
+
+function ChildRow({ c, onEdit, onDelete }: { c: Child; onEdit: () => void; onDelete: () => void }) {
+  const f = c.forecast;
+  const active = c.parent_topup ? "with_topup" : "without_topup";
+  const where = c.held_at === "bank" ? "בבנק" : "בקופת גמל";
+  const nextGrant = c.milestones.find((m) => !m.past && m.ils);
+  return (
+    <div className="rounded-[3px] border border-line p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="font-medium text-ink">
+          {c.name}
+          <span className="mr-2 text-sm font-normal text-muted">
+            {c.age_years == null ? `לידה צפויה ${mmyyyy(c.birth_date)}` : `בן/בת ${c.age_years}`}
+          </span>
+        </div>
+        <div className="text-sm text-muted">
+          {where}
+          {c.provider ? ` (${c.provider})` : ""}
+          {c.held_at === "gemel" ? ` · ${c.track_label_he}` : ""} · תוספת הורים{" "}
+          {c.parent_topup ? <span className="text-forest">מופעלת</span> : <span className="text-terracotta">כבויה</span>}
+        </div>
+      </div>
+
+      <p className="mt-1 text-sm text-muted">
+        {f.balance_now_ils != null
+          ? `יתרה ${nis(f.balance_now_ils)} נכון ל-${mmyyyy(c.balance_date)}`
+          : `יתרה משוערת היום ${nis(f.estimated_balance_now_ils)} (לפי ההפקדות בלבד)`}
+      </p>
+
+      {(f.at_18[active] != null || f.at_21[active] != null) && (
+        <div className="mt-2 overflow-x-auto">
+          <table className="text-sm">
+            <thead>
+              <tr className="text-xs text-faint">
+                <th className="pl-6 text-right font-normal"></th>
+                <th className="pl-6 text-right font-normal">בגיל 18 ({mmyyyy(c.age_18_date)})</th>
+                <th className="text-right font-normal">בגיל 21 ({mmyyyy(c.age_21_date)})</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className={c.parent_topup ? "text-ink" : "text-muted"}>
+                <td className="pl-6">עם תוספת הורים</td>
+                <td className="pl-6">{nis(f.at_18.with_topup)}</td>
+                <td>{nis(f.at_21.with_topup)}</td>
+              </tr>
+              <tr className={c.parent_topup ? "text-muted" : "text-ink"}>
+                <td className="pl-6">בלי תוספת</td>
+                <td className="pl-6">{nis(f.at_18.without_topup)}</td>
+                <td>{nis(f.at_21.without_topup)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="mt-1 text-xs text-faint">
+            הערכה בלבד, לפי תשואה של {f.yearly_return_pct}% בשנה. גיל 21 בהנחה שלא משכו כלום, כולל המענק.
+          </p>
+        </div>
+      )}
+
+      {c.alerts.length > 0 && (
+        <ul className="mt-2 space-y-1 text-sm">
+          {c.alerts.map((a) => (
+            <li key={a.key} className={a.level === "warn" ? "text-terracotta" : "text-muted"}>
+              <span className="font-medium">{a.title_he}.</span> {a.body_he}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {c.choices_at_18.length > 0 && (
+        <details className="mt-2 text-sm">
+          <summary className="cursor-pointer text-label">מה אפשר לעשות בגיל 18</summary>
+          <ul className="mt-1 space-y-1 text-muted">
+            {c.choices_at_18.map((ch) => (
+              <li key={ch.key}>
+                <span className="font-medium text-ink">{ch.title_he}</span>
+                {ch.estimate_ils != null ? ` (בערך ${nis(ch.estimate_ils)})` : ""}: {ch.body_he}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {nextGrant && (
+        <p className="mt-2 text-xs text-faint">
+          המענק הבא: {nextGrant.label_he}, {nis(nextGrant.ils)} ב-{mmyyyy(nextGrant.date)}.
+        </p>
+      )}
+
+      <div className="mt-2 flex gap-2">
+        <button className={BTN} onClick={onEdit}>
+          עריכה
+        </button>
+        <button
+          className="text-xs text-faint hover:text-terracotta"
+          onClick={() => {
+            if (window.confirm("להסיר את הילד מהמעקב?")) onDelete();
+          }}
+        >
+          מחק
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      <span className="text-xs text-faint">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function ChildForm({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial?: Child;
+  onSave: (c: ChildInput) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [birth, setBirth] = useState(initial?.birth_date ?? "");
+  const [gender, setGender] = useState<"" | "boy" | "girl">(initial?.gender ?? "");
+  const [heldAt, setHeldAt] = useState<HeldAt>(initial?.held_at ?? "gemel");
+  const [provider, setProvider] = useState(initial?.provider ?? "");
+  const [track, setTrack] = useState<RiskTrack>(initial?.risk_track ?? "unknown");
+  const [topup, setTopup] = useState(initial?.parent_topup ?? false);
+  const [balance, setBalance] = useState(initial?.balance_ils != null ? String(initial.balance_ils) : "");
+  const [balanceDate, setBalanceDate] = useState(initial?.balance_date ?? "");
+  const valid = name.trim() !== "" && birth !== "" && (balance === "" || balanceDate !== "");
+  return (
+    <div className="space-y-3 rounded-[3px] border border-line bg-inset/40 p-3">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="שם או כינוי">
+          <input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="תאריך לידה (אפשר גם צפוי)">
+          <input className={INPUT} type="date" value={birth} onChange={(e) => setBirth(e.target.value)} />
+        </Field>
+        <Field label="בן או בת (לגיל המענק בבר/בת מצווה)">
+          <select className={INPUT} value={gender} onChange={(e) => setGender(e.target.value as "" | "boy" | "girl")}>
+            <option value="">לא צוין</option>
+            <option value="boy">בן</option>
+            <option value="girl">בת</option>
+          </select>
+        </Field>
+        <Field label="איפה החיסכון">
+          <select className={INPUT} value={heldAt} onChange={(e) => setHeldAt(e.target.value as HeldAt)}>
+            <option value="gemel">קופת גמל</option>
+            <option value="bank">בנק</option>
+          </select>
+        </Field>
+        <Field label="שם הקופה או הבנק (לא חובה)">
+          <input className={INPUT} value={provider} onChange={(e) => setProvider(e.target.value)} />
+        </Field>
+        {heldAt === "gemel" && (
+          <Field label="רמת הסיכון במסלול">
+            <select className={INPUT} value={track} onChange={(e) => setTrack(e.target.value as RiskTrack)}>
+              {TRACKS.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label="יתרה ידועה (₪, לא חובה)">
+          <input className={INPUT} type="number" min={0} value={balance} onChange={(e) => setBalance(e.target.value)} />
+        </Field>
+        <Field label="נכון לתאריך">
+          <input className={INPUT} type="date" value={balanceDate} onChange={(e) => setBalanceDate(e.target.value)} />
+        </Field>
+      </div>
+      <label className="flex items-center gap-2 text-sm text-muted">
+        <input type="checkbox" checked={topup} onChange={(e) => setTopup(e.target.checked)} />
+        תוספת הורים מקצבת הילדים מופעלת
+      </label>
+      <p className="text-xs text-faint">
+        את היתרה והמסלול אפשר למצוא בדוח השנתי מהקופה או הבנק. לא שומרים מספרי זהות או חשבון.
+      </p>
+      <div className="flex gap-2">
+        <button
+          className={BTN_PRIMARY}
+          disabled={!valid}
+          onClick={() =>
+            onSave({
+              name: name.trim(),
+              birth_date: birth,
+              gender: gender || null,
+              held_at: heldAt,
+              provider: provider.trim() || null,
+              risk_track: heldAt === "bank" ? "unknown" : track,
+              parent_topup: topup,
+              balance_ils: balance === "" ? null : Number(balance),
+              balance_date: balance === "" ? null : balanceDate,
+              expected_return_pct: initial?.expected_return_pct ?? null,
+            })
+          }
+        >
+          שמירה
+        </button>
+        <button className={BTN} onClick={onCancel}>
+          ביטול
+        </button>
+      </div>
+    </div>
+  );
+}
