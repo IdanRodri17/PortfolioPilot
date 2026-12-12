@@ -123,9 +123,8 @@ export function useReportStream(): UseReportStream {
       terminalRef.current = false;
 
       // EventSource can't set headers, so (V9, option A) the short-lived API
-      // token rides as a query param. Authenticated users get one; the guest
-      // demo (V15a) has none, so we omit it and let the backend's demo carve-out
-      // decide (any non-demo user without a token gets 401).
+      // token rides as a query param. Without a session it's empty and the
+      // backend answers 401.
       let token = "";
       try {
         token = await getApiToken();

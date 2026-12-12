@@ -26,7 +26,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_owner, require_owner_or_demo, require_user
+from app.api.deps import require_owner, require_user
 from app.finance.gains_tax_live import gains_tax_for
 from app.db.base import get_db
 from app.db.models import User, Portfolio
@@ -162,12 +162,9 @@ def upsert_portfolio(
 def get_portfolio(
     user_id: str,
     db: Session = Depends(get_db),
-    _owner: str = Depends(require_owner_or_demo),
+    _owner: str = Depends(require_owner),
 ) -> PortfolioResponse:
-    """Return the latest portfolio + risk_profile for user_id, else 404.
-
-    Demo-readable (V15a): the curated demo user is public; others need a token.
-    """
+    """Return the latest portfolio + risk_profile for user_id, else 404. Owner only."""
     user = db.get(User, user_id)
     if user is None or user.portfolio is None:
         raise HTTPException(
@@ -184,9 +181,9 @@ def get_portfolio(
 def get_watchlist(
     user_id: str,
     db: Session = Depends(get_db),
-    _owner: str = Depends(require_owner_or_demo),
+    _owner: str = Depends(require_owner),
 ) -> dict:
-    """Return the user's watchlist symbols + a live quote for each. Demo-readable
+    """Return the user's watchlist symbols + a live quote for each. Owner only
     (same gate as the portfolio). A symbol whose quote can't be fetched still
     appears, with null price/change, so the user never loses track of it."""
     user = db.get(User, user_id)

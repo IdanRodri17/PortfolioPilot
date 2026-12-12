@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useUserId } from "@/lib/useUserId";
-import ForgottenMoney from "@/components/finance/ForgottenMoney";
+import ChildSavingsCard from "@/components/ChildSavingsCard";
 import {
   addAccount,
   addGoal,
@@ -185,6 +185,7 @@ export default function FinancePage() {
           <>
             <NetWorthCard reloadKey={h} />
             <Goals reloadKey={h} run={run} />
+            <ChildSavingsCard reloadKey={h} run={run} />
             <Totals h={h} memberFilter={memberFilter} setMemberFilter={setMemberFilter} />
             <Reminders h={h} memberName={memberName} run={run} />
             <Flags h={h} memberName={memberName} />

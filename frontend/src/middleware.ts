@@ -41,9 +41,8 @@ export const config = {
   // /login, NextAuth's API routes, and static assets out of the guard so there
   // is no redirect loop and no auth check on public assets.
   matcher: [
-    // V15a: /demo is a public guest route; /api/token self-guards (returns 401
-    // without a session) so it's excluded too.
-    // V15b: /r/* are public read-only shared reports.
-    "/((?!api/auth|api/token|login|demo|r/|_next/static|_next/image|favicon.ico).*)",
+    // /api/token self-guards (returns 401 without a session), so it's excluded.
+    // V15b: /r/* are public read-only shared reports (only once shared).
+    "/((?!api/auth|api/token|login|r/|_next/static|_next/image|favicon.ico).*)",
   ],
 };

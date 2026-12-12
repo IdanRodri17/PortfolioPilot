@@ -1,21 +1,40 @@
-# Frontend image — Next.js 16 + React 19 (PortfolioPilot).
-#
-# Dev-oriented: dependencies are baked into the image, the source is
-# bind-mounted by docker-compose, and `next dev` runs with file-watch polling
-# (set in compose) so edits on a Windows-host bind mount trigger hot reload.
-FROM node:22-slim
-
+# Targets:
+#   dev  (docker compose): next dev with hot reload, source bind-mounted.
+#   prod (default, for the server): next build -> standalone server, non-root.
+# NEXT_PUBLIC_API_BASE_URL is baked into the browser bundle at build time:
+#   docker build --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.example.com \
+#     -t portfoliopilot-frontend ./frontend
+# Runtime env (AUTH_SECRET, INTERNAL_API_BASE_URL, AUTH_TRUST_HOST) is passed
+# to the container as usual.
+FROM node:22-slim AS deps
 WORKDIR /app
-
-# Install deps first for layer caching. package-lock.json is required by npm ci.
 COPY package.json package-lock.json* ./
 RUN npm ci
 
-# Copy the source so the image works without the bind mount; in dev, compose
-# bind-mounts ./frontend over this (with node_modules/.next kept as volumes).
+
+FROM deps AS dev
 COPY . .
-
 EXPOSE 3000
-
-# Bind to 0.0.0.0 so the dev server is reachable from the host.
 CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0", "--port", "3000"]
+
+
+FROM deps AS build
+COPY . .
+ARG NEXT_PUBLIC_API_BASE_URL
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL \
+    NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+
+
+FROM node:22-slim AS prod
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
+USER node
+EXPOSE 3000
+CMD ["node", "server.js"]

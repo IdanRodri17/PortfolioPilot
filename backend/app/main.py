@@ -26,12 +26,12 @@ from app.delivery.alerts import evaluate_alerts_due
 from app.db.base import Base, engine
 from app.db.light_migrations import run_light_migrations
 
-# Side-effect import: registers User, Portfolio (and V5's Report once it
-# lands) on Base.metadata so create_all() actually creates them. Without
-# this line, Base.metadata is empty at startup and the tables never get made.
+# Side-effect imports: register every ORM model on Base.metadata so
+# create_all() actually creates the tables. Without them, Base.metadata is
+# empty at startup and the tables never get made.
 import app.db.models
 import app.db.finance_models  # V32: household finance tables
-import app.db.forgotten_models  # V40: yearly unclaimed-money checks
+import app.db.child_models  # child savings table
 import logging  # noqa: F401
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ from app.api.import_portfolio import router as import_router
 from app.api.reports import router as reports_router
 from app.api.memories import router as memories_router
 from app.api.finance import router as finance_router  # V32
-from app.api.forgotten import router as forgotten_router  # V40
+from app.api.children import router as children_router  # child savings
 from app.finance.reminders import evaluate_finance_reminders_due  # V32
 from app.finance.fund_returns import evaluate_fund_returns_due  # V34
 from app.graph.builder import set_checkpointer
@@ -159,8 +159,8 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="PortfolioPilot",
-        version="0.6.0",
-        description="AI wealth manager —  V6 (guardrail loop + HITL memory)",
+        version="0.40.0",
+        description="Household finance assistant: portfolio, pensions, study funds, insurance, tax reminders, digests.",
         lifespan=lifespan,
     )
 
@@ -183,7 +183,7 @@ def create_app() -> FastAPI:
     app.include_router(reports_router)
     app.include_router(memories_router)
     app.include_router(finance_router)  # V32
-    app.include_router(forgotten_router)  # V40
+    app.include_router(children_router)  # child savings
     app.include_router(delivery_router)
     app.include_router(telegram_router)
     app.include_router(deliveries_router)

@@ -57,8 +57,8 @@ export async function getApiToken(): Promise<string> {
 }
 
 export async function authHeaders(): Promise<Record<string, string>> {
-  // Returns {} when there's no session (e.g. the guest demo). The backend opens
-  // the demo user's read endpoints; any other user without a token then 401s.
+  // Returns {} when there's no session (e.g. a public /r/ shared report). The
+  // backend then serves only shared reports; everything else 401s.
   try {
     return { Authorization: `Bearer ${await getApiToken()}` };
   } catch {
@@ -166,7 +166,7 @@ export async function getReport(reportId: string): Promise<ReportDetail> {
   return res.json();
 }
 
-// Watchlist (V25): tracked tickers + live quotes. Demo-readable; PUT needs auth.
+// Watchlist (V25): tracked tickers + live quotes. Owner only.
 export async function getWatchlist(userId: string): Promise<WatchlistView> {
   const res = await fetch(`${API_BASE}/api/watchlist/${userId}`, {
     headers: await authHeaders(),

@@ -1,15 +1,14 @@
 "use client";
 
 /**
- * Dashboard page — the real V4b dashboard.
+ * Dashboard page.
  *
  * Layout: a centered max-width container splitting into two columns on large
  * screens — a fixed-width left column with the Holdings panel and a flexible
  * right column with the live pipeline and the report. Stacks on small screens.
  * The Generate control and the link to the editor live in the header.
  *
- * user_id is hardcoded to the demo user; there is no auth until V7, so no
- * user switcher.
+ * user_id comes from the signed-in session (useUserId).
  */
 
 import Link from "next/link";
