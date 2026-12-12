@@ -498,8 +498,9 @@ python -m app.finance.fund_returns fund gemel 1360   # last 13 months of one fun
 python -m app.finance.fund_returns search gemel ילין # find a fund number by name
 ```
 
-The Gemel-Net resource id is built in; Pension-Net and Bituach-Net are found
-by searching the catalogue. If the search picks the wrong dataset, set
+The "2024 to today" resources of all three datasets are built in (each dataset
+also has 1999-2022 and 2023 resources). If they move, the catalogue is searched
+for the current one; to pin one yourself, set
 `PENSIONNET_RESOURCE_ID` / `BITUACHNET_RESOURCE_ID` (or `GEMELNET_RESOURCE_ID`)
 in `backend/.env`. `FUND_RETURNS_ENABLED=false` turns the feature off.
 
