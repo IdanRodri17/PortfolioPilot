@@ -29,6 +29,7 @@ class AccountIn(BaseModel):
     account_ref: Optional[str] = Field(default=None, max_length=40)
     plan_name: Optional[str] = None
     track_name: Optional[str] = None
+    fund_id: Optional[str] = Field(default=None, pattern=r"^\d{3,8}$")
     is_active: Optional[bool] = None
     balance_ils: Optional[float] = None
     severance_ils: Optional[float] = None
@@ -79,3 +80,9 @@ class TaxYearIn(BaseModel):
     forms_106_received: Optional[bool] = None
     refund_status: RefundStatus = "not_started"
     notes: Optional[str] = Field(default=None, max_length=500)
+
+
+class FundIdIn(BaseModel):
+    """V34: link an account to its public fund number (or clear it)."""
+
+    fund_id: Optional[str] = Field(default=None, pattern=r"^\d{3,8}$")

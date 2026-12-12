@@ -123,6 +123,12 @@ def summarize(members: list[dict], accounts: list[dict], policies: list[dict]) -
             "policies": 0,
             "growth_ils": 0.0,
             "growth_known": False,
+            # V34: last balance rolled forward with official monthly returns.
+            "estimated_total_ils": 0.0,
+            "estimate_change_ils": 0.0,
+            "estimate_known": False,
+            "estimate_as_of": None,
+            "estimate_rough": False,
         }
     for a in accounts:
         s = per_member.get(a["member_id"])
@@ -136,6 +142,17 @@ def summarize(members: list[dict], accounts: list[dict], policies: list[dict]) -
         if a.get("prev_balance_ils") is not None and a.get("balance_ils") is not None:
             s["growth_ils"] += a["balance_ils"] - a["prev_balance_ils"]
             s["growth_known"] = True
+        est = a.get("estimate")
+        if est:
+            s["estimated_total_ils"] += est["estimated_balance_ils"]
+            s["estimate_change_ils"] += est["change_ils"]
+            s["estimate_known"] = True
+            s["estimate_rough"] = s["estimate_rough"] or est["rough"]
+            # The total is only "up to date" as far as its LEAST recent account.
+            if s["estimate_as_of"] is None or est["estimate_as_of"] < s["estimate_as_of"]:
+                s["estimate_as_of"] = est["estimate_as_of"]
+        else:
+            s["estimated_total_ils"] += bal
     for p in policies:
         s = per_member.get(p["member_id"])
         if s is None:
@@ -145,7 +162,10 @@ def summarize(members: list[dict], accounts: list[dict], policies: list[dict]) -
     out = []
     for s in per_member.values():
         s["by_kind"] = {k: round(v, 2) for k, v in s["by_kind"].items()}
-        for k in ("savings_total_ils", "monthly_deposits_ils", "monthly_premiums_ils", "growth_ils"):
+        for k in (
+            "savings_total_ils", "monthly_deposits_ils", "monthly_premiums_ils", "growth_ils",
+            "estimated_total_ils", "estimate_change_ils",
+        ):
             s[k] = round(s[k], 2)
         out.append(s)
     by_kind: dict[str, float] = defaultdict(float)
@@ -161,6 +181,13 @@ def summarize(members: list[dict], accounts: list[dict], policies: list[dict]) -
             "monthly_premiums_ils": round(sum(s["monthly_premiums_ils"] for s in out), 2),
             "growth_ils": round(sum(s["growth_ils"] for s in out), 2),
             "growth_known": any(s["growth_known"] for s in out),
+            "estimated_total_ils": round(sum(s["estimated_total_ils"] for s in out), 2),
+            "estimate_change_ils": round(sum(s["estimate_change_ils"] for s in out), 2),
+            "estimate_known": any(s["estimate_known"] for s in out),
+            "estimate_as_of": min(
+                (s["estimate_as_of"] for s in out if s["estimate_as_of"]), default=None
+            ),
+            "estimate_rough": any(s["estimate_rough"] for s in out),
         },
     }
 

@@ -470,6 +470,39 @@ CSV template. Legacy `.xls` (BIFF) must be saved as `.xlsx` or CSV first. Tax
 rules (credit-point values, reservist table) are for 2026 and need a yearly
 update in `app/finance/logic.py`.
 
+### Between imports: official monthly returns (V34)
+
+A clearing-house file is a snapshot. To see whether a fund moved since then,
+each account can be linked to its public fund / track number (מספר קופה),
+read from the import when the file has it, set by hand, or found with the
+search box on the page. The backend then pulls that track's monthly returns
+from the Capital Market Authority's open data on data.gov.il (Gemel-Net,
+Pension-Net, Bituach-Net) and rolls the last imported balance forward:
+
+    balance = balance * (1 + monthly_return - balance_fee/12) + deposit * (1 - deposit_fee)
+
+- It is an **estimate**, labelled as such on the page and in the weekly brief,
+  and every new import replaces it with the real balance.
+- Returns are published about a month late, so the estimate trails by a month,
+  and it stops at the first month with no published return.
+- For pension funds and managers' insurance it is rougher: the insurance cost
+  inside the product is not modelled.
+- Only the public fund number is sent to data.gov.il. A scheduler job refreshes
+  each linked fund at most once a day; "עדכן תשואות" refreshes now.
+
+Check the data source from your own machine (inside the backend container):
+
+```bash
+python -m app.finance.fund_returns discover          # resources found per dataset
+python -m app.finance.fund_returns fund gemel 1360   # last 13 months of one fund
+python -m app.finance.fund_returns search gemel ילין # find a fund number by name
+```
+
+The Gemel-Net resource id is built in; Pension-Net and Bituach-Net are found
+by searching the catalogue. If the search picks the wrong dataset, set
+`PENSIONNET_RESOURCE_ID` / `BITUACHNET_RESOURCE_ID` (or `GEMELNET_RESOURCE_ID`)
+in `backend/.env`. `FUND_RETURNS_ENABLED=false` turns the feature off.
+
 ---
 
 ## Roadmap

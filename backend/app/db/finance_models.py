@@ -88,6 +88,9 @@ class SavingsAccount(Base):
     account_ref = Column(String, nullable=False)  # masked, e.g. "***1234"
     plan_name = Column(String, nullable=True)
     track_name = Column(String, nullable=True)  # investment track (מסלול)
+    # V34: public fund / track number (מספר קופה) as Gemel-Net, Pension-Net and
+    # Bituach-Net publish it. Links the account to the monthly track returns.
+    fund_id = Column(String, nullable=True)
     is_active = Column(Boolean, nullable=True)
     balance_ils = Column(Float, nullable=True)
     severance_ils = Column(Float, nullable=True)  # part of balance that is פיצויים
@@ -116,6 +119,27 @@ class SavingsBalancePoint(Base):
     as_of = Column(Date, nullable=False)
     balance_ils = Column(Float, nullable=False)
     recorded_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class FundMonthlyReturn(Base):
+    """V34: one month's official return of one fund / track.
+
+    Pulled from the Capital Market Authority's open data (data.gov.il), keyed by
+    the public fund number. Shared across households: it is public data.
+    """
+
+    __tablename__ = "fund_monthly_returns"
+    __table_args__ = (
+        UniqueConstraint("source", "fund_id", "period", name="uq_fund_return_period"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    source = Column(String, nullable=False)  # gemel | pension | insurance
+    fund_id = Column(String, nullable=False, index=True)
+    period = Column(Date, nullable=False)  # first day of the month
+    monthly_yield_pct = Column(Float, nullable=False)  # 1.23 = 1.23%
+    fund_name = Column(String, nullable=True)
+    fetched_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class InsurancePolicy(Base):

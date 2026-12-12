@@ -59,6 +59,13 @@ def finance_brief_lines(summary: dict, flags: list[dict], reminders: list[dict],
         if h["growth_known"]:
             sign = "+" if h["growth_ils"] >= 0 else "-"
             out.append(f"שינוי מאז הייבוא הקודם: {sign}{_ils(abs(h['growth_ils']))}.")
+        if h.get("estimate_known"):
+            sign = "+" if h["estimate_change_ils"] >= 0 else "-"
+            rough = " (בפנסיה ההערכה גסה יותר)" if h.get("estimate_rough") else ""
+            out.append(
+                f"הערכה לפי התשואות הרשמיות עד {h['estimate_as_of']:%m/%Y}: "
+                f"{_ils(h['estimated_total_ils'])} ({sign}{_ils(abs(h['estimate_change_ils']))} מאז הייבוא){rough}."
+            )
         if h["monthly_premiums_ils"]:
             out.append(f"ביטוחים: {_ils(h['monthly_premiums_ils'])} בחודש.")
         warn = [f for f in flags if f["level"] == "warn"]
@@ -71,6 +78,13 @@ def finance_brief_lines(summary: dict, flags: list[dict], reminders: list[dict],
         if h["growth_known"]:
             sign = "+" if h["growth_ils"] >= 0 else "-"
             out.append(f"Change since the previous import: {sign}{_ils(abs(h['growth_ils']))}.")
+        if h.get("estimate_known"):
+            sign = "+" if h["estimate_change_ils"] >= 0 else "-"
+            rough = " (rougher for pension funds)" if h.get("estimate_rough") else ""
+            out.append(
+                f"Estimate from official track returns through {h['estimate_as_of']:%m/%Y}: "
+                f"{_ils(h['estimated_total_ils'])} ({sign}{_ils(abs(h['estimate_change_ils']))} since the import){rough}."
+            )
         if h["monthly_premiums_ils"]:
             out.append(f"Insurance: {_ils(h['monthly_premiums_ils'])} a month.")
         warn = [f for f in flags if f["level"] == "warn"]
