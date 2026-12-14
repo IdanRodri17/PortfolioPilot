@@ -21,6 +21,8 @@ bcrypt==5.1.0
 pyjwt==2.15.1
 # V27: optional tracing (only active when LANGFUSE_* keys are set)
 langfuse==5.3.0
+# V51: Web Push to the installed app (VAPID)
+pywebpush==2.5.0
 
 # ─── dev / test ───
 pytest==9.2.0

@@ -43,6 +43,7 @@ import type {
 
 import { useUserId } from "@/lib/useUserId";
 import { AppNav } from "@/components/AppNav";
+import { PushSettingsCard } from "@/components/PushSettingsCard";
 import { WEEKDAYS_HE } from "@/lib/he";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -345,6 +346,9 @@ export default function SettingsPage() {
               </button>
             </div>
           </section>
+
+          {/* ── V51: notifications on this device ─────────────────────── */}
+          <PushSettingsCard />
 
           {/* ── 2. Channels ───────────────────────────────────────────── */}
           <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
