@@ -611,7 +611,7 @@ export default function SettingsPage() {
 
           {/* ── 3b. Delivery content (V23) ────────────────────────────── */}
           {form.enabled && (
-            <section className="rounded-xl border border-line bg-card p-5">
+            <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
               <h2 className="mb-1 font-serif text-base font-semibold text-ink">
                 מה לשלוח
               </h2>
