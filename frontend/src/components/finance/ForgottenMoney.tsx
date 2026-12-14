@@ -17,13 +17,13 @@ import {
 } from "@/lib/forgottenApi";
 import type { CheckSource, ForgottenScan, MemberCheckStatus } from "@/lib/forgottenApi";
 
-const SECTION = "rounded-[4px] border border-line bg-card p-5";
-const H2 = "mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint";
+const SECTION = "rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60";
+const H2 = "mb-3 font-serif text-base font-semibold text-ink";
 const BTN =
-  "rounded-[3px] border border-line bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest disabled:opacity-50";
+  "rounded-xl border border-line bg-inset min-h-10 px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-forest disabled:opacity-50";
 const BTN_PRIMARY =
-  "rounded-[3px] bg-forest px-3 py-1.5 text-sm text-white transition-opacity hover:opacity-90 disabled:opacity-50";
-const INPUT = "rounded-[3px] border border-line bg-inset px-2 py-1 text-sm text-ink";
+  "rounded-xl bg-forest min-h-10 px-4 py-2 text-sm font-medium text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50";
+const INPUT = "rounded-xl border border-line bg-inset min-h-10 px-3 py-2 text-base sm:text-sm text-ink";
 
 const nis = (n: number | null | undefined) =>
   n == null ? "—" : `₪${Math.round(n).toLocaleString("he-IL")}`;
@@ -74,8 +74,8 @@ export default function ForgottenMoney({
   return (
     <section className={SECTION}>
       <h2 className={H2}>כסף שנשכח</h2>
-      {err && <p className="mb-3 rounded-[3px] bg-wash-neg px-3 py-2 text-sm text-terracotta">{err}</p>}
-      {notice && <p className="mb-3 rounded-[3px] bg-wash-pos px-3 py-2 text-sm text-forest">{notice}</p>}
+      {err && <p className="mb-3 rounded-xl bg-wash-neg px-3 py-2 text-sm text-terracotta">{err}</p>}
+      {notice && <p className="mb-3 rounded-xl bg-wash-pos px-3 py-2 text-sm text-forest">{notice}</p>}
 
       {data.findings.length === 0 ? (
         <p className="text-sm text-muted">
@@ -212,7 +212,7 @@ function CheckRow({
   }
 
   return (
-    <div className="rounded-[3px] border border-line bg-inset/40 p-3 text-sm">
+    <div className="rounded-xl border border-line bg-inset/40 p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="font-medium text-ink">{c.display_name}</span>

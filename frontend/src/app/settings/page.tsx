@@ -313,7 +313,7 @@ export default function SettingsPage() {
         <div className="space-y-4">
 
           {/* ── 1. Enabled toggle ─────────────────────────────────────── */}
-          <section className="rounded-[4px] border border-line bg-card p-5">
+          <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-medium">
@@ -347,8 +347,8 @@ export default function SettingsPage() {
           </section>
 
           {/* ── 2. Channels ───────────────────────────────────────────── */}
-          <section className="rounded-[4px] border border-line bg-card p-5">
-            <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+          <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
+            <h2 className="mb-4 font-serif text-base font-semibold text-ink">
               ערוצים
             </h2>
             <div className="space-y-5">
@@ -361,7 +361,7 @@ export default function SettingsPage() {
                   checked={form.deliver_email}
                   disabled={!view?.email_set}
                   onChange={(e) => patch("deliver_email", e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded accent-[#2f5d45]
+                  className="mt-0.5 h-4 w-4 rounded
                     disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 />
                 <div>
@@ -387,7 +387,7 @@ export default function SettingsPage() {
                   checked={form.deliver_telegram}
                   disabled={!view?.telegram_connected}
                   onChange={(e) => patch("deliver_telegram", e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded accent-[#2f5d45]
+                  className="mt-0.5 h-4 w-4 rounded
                     disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 />
                 <div className="flex-1">
@@ -409,7 +409,7 @@ export default function SettingsPage() {
                           <button
                             onClick={handleGetCode}
                             disabled={gettingCode}
-                            className="text-xs px-3 py-1.5 rounded-[2px] bg-inset
+                            className="text-xs px-3 py-1.5 rounded-lg bg-inset
                               border border-field text-ink
                               hover:border-forest hover:text-forest
                               transition-colors disabled:opacity-50"
@@ -437,14 +437,14 @@ export default function SettingsPage() {
                             ) : null}
                             , ואז לחצו “חיבור טלגרם”. הקוד עובד פעם אחת, למשך 10 דקות.
                           </p>
-                          <code className="inline-block rounded-[2px] bg-inset px-2 py-1 text-sm text-ink">
+                          <code className="inline-block rounded-lg bg-inset px-2 py-1 text-sm text-ink">
                             /start {linkCode.code}
                           </code>
                           <div className="flex gap-2">
                             <button
                               onClick={handleConnect}
                               disabled={connecting}
-                              className="text-xs px-3 py-1.5 rounded-[2px] bg-inset
+                              className="text-xs px-3 py-1.5 rounded-lg bg-inset
                                 border border-field text-ink
                                 hover:border-forest hover:text-forest
                                 transition-colors disabled:opacity-50"
@@ -473,8 +473,8 @@ export default function SettingsPage() {
           </section>
 
           {/* ── 2b. Language (V29) ─────────────────────────────────────── */}
-          <section className="rounded-[4px] border border-line bg-card p-5">
-            <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+          <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
+            <h2 className="mb-4 font-serif text-base font-semibold text-ink">
               שפה
             </h2>
             <label htmlFor="report_language" className="block text-xs text-label mb-1.5">
@@ -484,7 +484,7 @@ export default function SettingsPage() {
               id="report_language"
               value={view?.language ?? "en"}
               onChange={(e) => handleLanguageChange(e.target.value as ReportLanguage)}
-              className="w-full rounded-[3px] bg-card border border-field
+              className="w-full rounded-xl bg-card border border-field
                 px-3 py-2 text-sm text-ink
                 focus:outline-none focus:border-forest transition-colors"
             >
@@ -505,8 +505,8 @@ export default function SettingsPage() {
 
           {/* ── 3. Timing (only when schedule is active) ──────────────── */}
           {form.enabled && (
-            <section className="rounded-[4px] border border-line bg-card p-5">
-              <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+            <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
+              <h2 className="mb-4 font-serif text-base font-semibold text-ink">
                 תזמון
               </h2>
               <div className="space-y-4">
@@ -519,7 +519,7 @@ export default function SettingsPage() {
                   <select
                     value={form.cadence}
                     onChange={(e) => handleCadenceChange(e.target.value as Cadence)}
-                    className="w-full rounded-[3px] bg-card border border-field
+                    className="w-full rounded-xl bg-card border border-field
                       px-3 py-2 text-sm text-ink
                       focus:outline-none focus:border-forest transition-colors"
                   >
@@ -542,7 +542,7 @@ export default function SettingsPage() {
                       onChange={(e) =>
                         patch("interval_days", Math.max(2, parseInt(e.target.value) || 2))
                       }
-                      className="w-24 rounded-[3px] bg-card border border-field
+                      className="w-24 rounded-xl bg-card border border-field
                         px-3 py-2 text-sm text-ink
                         focus:outline-none focus:border-forest transition-colors"
                     />
@@ -558,7 +558,7 @@ export default function SettingsPage() {
                     <select
                       value={form.weekday ?? 0}
                       onChange={(e) => patch("weekday", parseInt(e.target.value))}
-                      className="w-full rounded-[3px] bg-card border border-field
+                      className="w-full rounded-xl bg-card border border-field
                         px-3 py-2 text-sm text-ink
                         focus:outline-none focus:border-forest transition-colors"
                     >
@@ -580,7 +580,7 @@ export default function SettingsPage() {
                     type="time"
                     value={form.send_time_local}
                     onChange={(e) => patch("send_time_local", e.target.value)}
-                    className="rounded-[3px] bg-card border border-field
+                    className="rounded-xl bg-card border border-field
                       px-3 py-2 text-sm text-ink
                       focus:outline-none focus:border-forest transition-colors"
                   />
@@ -594,7 +594,7 @@ export default function SettingsPage() {
                   <select
                     value={form.timezone}
                     onChange={(e) => patch("timezone", e.target.value)}
-                    className="w-full rounded-[3px] bg-card border border-field
+                    className="w-full rounded-xl bg-card border border-field
                       px-3 py-2 text-sm text-ink
                       focus:outline-none focus:border-forest transition-colors"
                   >
@@ -612,14 +612,14 @@ export default function SettingsPage() {
           {/* ── 3b. Delivery content (V23) ────────────────────────────── */}
           {form.enabled && (
             <section className="rounded-xl border border-line bg-card p-5">
-              <h2 className="mb-1 text-xs font-medium uppercase tracking-widest text-faint">
+              <h2 className="mb-1 font-serif text-base font-semibold text-ink">
                 מה לשלוח
               </h2>
               <p className="mb-4 text-xs text-faint">
                 מה יהיה בכל הודעה מתוזמנת.
               </p>
               {(form.digest_mode === "full" || form.digest_mode === "changes_only") && (
-                <p className="mb-3 rounded-[3px] bg-wash-neg px-3 py-2 text-xs text-terracotta">
+                <p className="mb-3 rounded-xl bg-wash-neg px-3 py-2 text-xs text-terracotta">
                   אתם על מצב ישן (
                   {form.digest_mode === "full" ? "דוח מלא" : "רק שינויים"}) שכבר לא קיים.
                   בחרו אחד מהמצבים למטה ושמרו.
@@ -646,7 +646,7 @@ export default function SettingsPage() {
                       patch("digest_mode", opt.v);
                       setPulsePreview(null);
                     }}
-                    className={`rounded-[4px] border p-3 text-start transition-colors ${
+                    className={`rounded-2xl border p-3 text-start transition-colors ${
                       form.digest_mode === opt.v
                         ? "border-forest bg-wash-pos"
                         : "border-line bg-paper hover:bg-inset"
@@ -670,7 +670,7 @@ export default function SettingsPage() {
                     <select
                       value={form.brief_weekday ?? 6}
                       onChange={(e) => patch("brief_weekday", parseInt(e.target.value))}
-                      className="rounded-[2px] border border-line bg-paper px-2 py-1 text-sm"
+                      className="rounded-lg border border-line bg-paper px-2 py-1 text-sm"
                     >
                       {WEEKDAYS.map((d, i) => (
                         <option key={d} value={i}>
@@ -685,7 +685,7 @@ export default function SettingsPage() {
                         key={k}
                         onClick={() => handlePreviewPulseBrief(k)}
                         disabled={pulsePreviewing !== null}
-                        className="rounded-[2px] border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
+                        className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
                       >
                         {pulsePreviewing === k
                           ? "מכין…"
@@ -703,7 +703,7 @@ export default function SettingsPage() {
                     ) : (
                       <pre
                         dir="auto"
-                        className="whitespace-pre-wrap rounded-[4px] bg-inset p-3 font-sans text-sm text-ink"
+                        className="whitespace-pre-wrap rounded-2xl bg-inset p-3 font-sans text-sm text-ink"
                       >
                         {pulsePreview.text}
                       </pre>
@@ -720,7 +720,7 @@ export default function SettingsPage() {
                   <button
                     onClick={() => handlePreviewPulseBrief("monthly")}
                     disabled={pulsePreviewing !== null}
-                    className="rounded-[2px] border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
+                    className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
                   >
                     {pulsePreviewing === "monthly" ? "מכין…" : "איך ייראה הסיכום החודשי"}
                   </button>
@@ -730,7 +730,7 @@ export default function SettingsPage() {
                     ) : (
                       <pre
                         dir="auto"
-                        className="whitespace-pre-wrap rounded-[4px] bg-inset p-3 font-sans text-sm text-ink"
+                        className="whitespace-pre-wrap rounded-2xl bg-inset p-3 font-sans text-sm text-ink"
                       >
                         {pulsePreview.text}
                       </pre>
@@ -741,10 +741,10 @@ export default function SettingsPage() {
           )}
 
           {/* ── 4. Threshold alerts (V18) ─────────────────────────────── */}
-          <section className="rounded-[4px] border border-line bg-card p-5">
+          <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
             <div className="mb-4 flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+                <h2 className="font-serif text-base font-semibold text-ink">
                   התראות
                 </h2>
                 <p className="mt-1 text-xs text-muted">
@@ -774,7 +774,7 @@ export default function SettingsPage() {
             </div>
 
             {form.alerts_enabled && !form.deliver_telegram && !form.deliver_email && (
-              <p className="mb-4 rounded-[3px] bg-ochre/10 px-3 py-2 text-xs text-ochre">
+              <p className="mb-4 rounded-xl bg-ochre/10 px-3 py-2 text-xs text-ochre">
                 צריך להדליק ערוץ למעלה (אימייל או טלגרם). ההתראות נשלחות באותם ערוצים
                 כמו העדכונים.
               </p>
@@ -788,7 +788,7 @@ export default function SettingsPage() {
                   id="rule_price"
                   checked={form.alert_price_move_pct != null}
                   onChange={(e) => toggleRule("alert_price_move_pct", e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#2f5d45] cursor-pointer"
+                  className="h-4 w-4 rounded cursor-pointer"
                 />
                 <label htmlFor="rule_price" className="flex-1 text-sm text-ink">
                   נכס כלשהו זז ביותר מ-
@@ -803,7 +803,7 @@ export default function SettingsPage() {
                     patch("alert_price_move_pct", parseFloat(e.target.value) || 0);
                     setPreview(null);
                   }}
-                  className="w-20 rounded-[3px] bg-card border border-field px-2.5 py-1.5
+                  className="w-20 rounded-xl bg-card border border-field px-2.5 py-1.5
                     text-sm text-ink text-end focus:outline-none focus:border-forest
                     disabled:opacity-40 disabled:cursor-not-allowed"
                 />
@@ -817,7 +817,7 @@ export default function SettingsPage() {
                   id="rule_portfolio"
                   checked={form.alert_portfolio_move_pct != null}
                   onChange={(e) => toggleRule("alert_portfolio_move_pct", e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#2f5d45] cursor-pointer"
+                  className="h-4 w-4 rounded cursor-pointer"
                 />
                 <label htmlFor="rule_portfolio" className="flex-1 text-sm text-ink">
                   התיק כולו זז ביותר מ-
@@ -832,7 +832,7 @@ export default function SettingsPage() {
                     patch("alert_portfolio_move_pct", parseFloat(e.target.value) || 0);
                     setPreview(null);
                   }}
-                  className="w-20 rounded-[3px] bg-card border border-field px-2.5 py-1.5
+                  className="w-20 rounded-xl bg-card border border-field px-2.5 py-1.5
                     text-sm text-ink text-end focus:outline-none focus:border-forest
                     disabled:opacity-40 disabled:cursor-not-allowed"
                 />
@@ -846,7 +846,7 @@ export default function SettingsPage() {
                   id="rule_conc"
                   checked={form.alert_concentration_pct != null}
                   onChange={(e) => toggleRule("alert_concentration_pct", e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#2f5d45] cursor-pointer"
+                  className="h-4 w-4 rounded cursor-pointer"
                 />
                 <label htmlFor="rule_conc" className="flex-1 text-sm text-ink">
                   נכס כלשהו עולה על
@@ -865,7 +865,7 @@ export default function SettingsPage() {
                     );
                     setPreview(null);
                   }}
-                  className="w-20 rounded-[3px] bg-card border border-field px-2.5 py-1.5
+                  className="w-20 rounded-xl bg-card border border-field px-2.5 py-1.5
                     text-sm text-ink text-end focus:outline-none focus:border-forest
                     disabled:opacity-40 disabled:cursor-not-allowed"
                 />
@@ -889,7 +889,7 @@ export default function SettingsPage() {
                       Math.min(168, Math.max(1, parseInt(e.target.value) || 1)),
                     )
                   }
-                  className="w-20 rounded-[3px] bg-card border border-field px-2.5 py-1.5
+                  className="w-20 rounded-xl bg-card border border-field px-2.5 py-1.5
                     text-sm text-ink text-end focus:outline-none focus:border-forest"
                 />
                 <span className="w-24 text-xs text-faint">שעות</span>
@@ -902,7 +902,7 @@ export default function SettingsPage() {
                 <button
                   onClick={handlePreview}
                   disabled={previewing}
-                  className="text-xs px-3 py-1.5 rounded-[2px] bg-inset border border-field
+                  className="text-xs px-3 py-1.5 rounded-lg bg-inset border border-field
                     text-ink hover:border-forest hover:text-forest
                     transition-colors disabled:opacity-50"
                 >
@@ -930,7 +930,7 @@ export default function SettingsPage() {
                       {preview.alerts.map((a, i) => (
                         <li
                           key={i}
-                          className="rounded-[3px] bg-ochre/10 px-3 py-2 text-ochre"
+                          className="rounded-xl bg-ochre/10 px-3 py-2 text-ochre"
                         >
                           {a}
                         </li>
@@ -947,8 +947,8 @@ export default function SettingsPage() {
             <button
               onClick={handleSave}
               disabled={saving}
-              className="px-5 py-2 rounded-[2px] bg-forest hover:bg-forest-deep
-                text-paper text-sm font-medium transition-colors disabled:opacity-50"
+              className="px-5 py-2 rounded-lg bg-forest hover:bg-forest-deep
+                text-on-accent text-sm font-medium transition-colors disabled:opacity-50"
             >
               {saving ? "שומר…" : "שמירת ההגדרות"}
             </button>
@@ -956,7 +956,7 @@ export default function SettingsPage() {
             <button
               onClick={handleRunNow}
               disabled={runningNow}
-              className="px-4 py-2 rounded-[2px] bg-inset hover:bg-chip
+              className="px-4 py-2 rounded-lg bg-inset hover:bg-chip
                 border border-field text-muted text-sm
                 transition-colors disabled:opacity-50"
             >
@@ -975,7 +975,7 @@ export default function SettingsPage() {
 
           {/* Run-now result */}
           {runNowMsg && (
-            <p className="text-xs text-muted bg-card rounded-[3px]
+            <p className="text-xs text-muted bg-card rounded-xl
               px-4 py-2.5 border border-line">
               {runNowMsg}
             </p>

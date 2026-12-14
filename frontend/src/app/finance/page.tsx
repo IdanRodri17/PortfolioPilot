@@ -15,7 +15,8 @@
  * monthly track returns (an estimate, corrected by the next import).
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useUserId } from "@/lib/useUserId";
 import { AppNav } from "@/components/AppNav";
 import ForgottenMoney from "@/components/finance/ForgottenMoney";
@@ -98,15 +99,48 @@ const signedNis = (n: number) => `${n >= 0 ? "+" : "-"}${nis(Math.abs(n))}`;
 // Kinds that have public monthly returns (Gemel-Net / Pension-Net / Bituach-Net).
 const RETURNS_KINDS: SavingsKind[] = ["pension", "hishtalmut", "gemel", "gemel_invest", "managers_insurance"];
 
-const SECTION = "rounded-[4px] border border-line bg-card p-5";
-const H2 = "mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint";
+const SECTION = "rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60";
+const H2 = "mb-3 font-serif text-base font-semibold text-ink";
 const BTN =
-  "rounded-[3px] border border-line bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest disabled:opacity-50";
+  "rounded-xl border border-line bg-inset min-h-10 px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-forest disabled:opacity-50";
 const BTN_PRIMARY =
-  "rounded-[3px] bg-forest px-3 py-1.5 text-sm text-white transition-opacity hover:opacity-90 disabled:opacity-50";
-const INPUT = "rounded-[3px] border border-line bg-inset px-2 py-1 text-sm text-ink";
+  "rounded-xl bg-forest min-h-10 px-4 py-2 text-sm font-medium text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50";
+const INPUT = "rounded-xl border border-line bg-inset min-h-10 px-3 py-2 text-base sm:text-sm text-ink";
+
+// V50: the household page is split into tabs that the bottom bar links to.
+type Tab = "home" | "savings" | "tax" | "data";
+const TAB_TITLES: Record<Tab, string> = {
+  home: "הכסף של הבית",
+  savings: "חסכונות וביטוחים",
+  tax: "מס והטבות",
+  data: "הוספת נתונים ובני הבית",
+};
+
+function greeting(): string {
+  const hr = new Date().getHours();
+  if (hr < 5) return "לילה טוב";
+  if (hr < 12) return "בוקר טוב";
+  if (hr < 17) return "צהריים טובים";
+  if (hr < 21) return "ערב טוב";
+  return "לילה טוב";
+}
+
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return names.slice(0, -1).join(", ") + " ו" + names[names.length - 1];
+}
 
 export default function FinancePage() {
+  return (
+    <Suspense fallback={<main dir="rtl" className="min-h-screen bg-backdrop" />}>
+      <FinancePageInner />
+    </Suspense>
+  );
+}
+
+function FinancePageInner() {
+  const raw = useSearchParams().get("tab");
+  const tab: Tab = raw === "savings" || raw === "tax" || raw === "data" ? raw : "home";
   const { userId } = useUserId();
   const [h, setH] = useState<Household | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -162,37 +196,43 @@ export default function FinancePage() {
 
   return (
     <main dir="rtl" className="min-h-screen bg-backdrop text-ink">
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+      <div className="mx-auto max-w-3xl space-y-4 px-4 pt-6 sm:px-6 sm:pt-8 md:max-w-5xl">
         <AppNav />
-        <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="font-serif text-2xl font-medium">הכסף של הבית</h1>
-            <p className="mt-1 text-sm text-muted">
-              פנסיה, השתלמות, גמל, ביטוחים ותזכורות מס. הנתונים נשמרים רק אצלכם.
-            </p>
-          </div>
+        <header>
+          {tab === "home" ? (
+            <>
+              <p className="text-sm text-muted">{greeting()}</p>
+              <h1 className="font-serif text-2xl font-semibold">
+                {h && h.members.length > 0 ? joinNames(h.members.map((m) => m.display_name)) : TAB_TITLES.home}
+              </h1>
+            </>
+          ) : (
+            <h1 className="font-serif text-2xl font-semibold">{TAB_TITLES[tab]}</h1>
+          )}
         </header>
 
         {error && (
-          <p className="rounded-[3px] bg-wash-neg px-3 py-2 text-sm text-terracotta">{error}</p>
+          <p className="rounded-2xl bg-wash-neg px-4 py-3 text-sm text-terracotta">{error}</p>
         )}
         {notice && (
-          <p className="rounded-[3px] bg-wash-pos px-3 py-2 text-sm text-forest">{notice}</p>
+          <p className="rounded-2xl bg-wash-pos px-4 py-3 text-sm text-forest-deep">{notice}</p>
         )}
 
         {!h ? (
           <p className="text-sm text-muted">טוען…</p>
-        ) : (
+        ) : tab === "home" ? (
           <>
-            {/* V41: what needs you first, then the money, then the paperwork. */}
+            {/* V41/V50: the money first, then what needs you, then goals. */}
+            <NetWorthCard reloadKey={h} />
             <Reminders h={h} memberName={memberName} run={run} />
             <Flags h={h} memberName={memberName} />
             <ForgottenMoney reloadKey={h} memberName={memberName} />
             <InsuranceCheckCard reloadKey={h} />
-            <NetWorthCard reloadKey={h} />
-            <Totals h={h} memberFilter={memberFilter} setMemberFilter={setMemberFilter} />
             <Goals reloadKey={h} run={run} />
-            <ChildSavingsCard reloadKey={h} run={run} />
+          </>
+        ) : tab === "savings" ? (
+          <>
+            <Totals h={h} memberFilter={memberFilter} setMemberFilter={setMemberFilter} />
             <Accounts
               rows={shown(h.accounts)}
               memberName={memberName}
@@ -204,18 +244,18 @@ export default function FinancePage() {
               memberName={memberName}
               onDelete={(id) => run(() => deletePolicy(id), "הפוליסה נמחקה")}
             />
+            <ChildSavingsCard reloadKey={h} run={run} />
+          </>
+        ) : tab === "tax" ? (
+          <>
             <TaxYears h={h} run={run} />
             <TaxBenefits reloadKey={h} />
-            <details className="group rounded-[4px] border border-line bg-card">
-              <summary className="cursor-pointer select-none px-5 py-4 font-serif text-lg font-medium text-ink">
-                הוספת נתונים ובני הבית
-              </summary>
-              <div className="space-y-6 px-1 pb-1 [&>section]:border-0">
-                <ImportPanel members={h.members} run={run} />
-                <ManualAccount members={h.members} run={run} />
-                <MembersPanel h={h} run={run} />
-              </div>
-            </details>
+          </>
+        ) : (
+          <>
+            <ImportPanel members={h.members} run={run} />
+            <ManualAccount members={h.members} run={run} />
+            <MembersPanel h={h} run={run} />
           </>
         )}
       </div>
@@ -263,49 +303,79 @@ function NetWorthCard({ reloadKey }: { reloadKey: unknown }) {
   const liquidParts = parts.filter(([k]) => LIQUID.includes(k));
   const lockedParts = parts.filter(([k]) => !LIQUID.includes(k));
   const stale = n.portfolios.find((p) => p.as_of && !p.live);
+  const kindTiles: { label: string; value: number; dot: string }[] = [
+    { label: "פנסיה", value: (n.parts.pension ?? 0) + (n.parts.managers_insurance ?? 0), dot: "bg-kind-pension" },
+    {
+      label: "השתלמות",
+      value: (n.parts.hishtalmut_liquid ?? 0) + (n.parts.hishtalmut_locked ?? 0),
+      dot: "bg-kind-hishtalmut",
+    },
+    { label: "השקעות", value: n.parts.portfolio ?? 0, dot: "bg-kind-invest" },
+    { label: "גמל", value: (n.parts.gemel ?? 0) + (n.parts.gemel_invest ?? 0), dot: "bg-kind-gemel" },
+  ].filter((t) => t.value > 0);
   return (
-    <section className={SECTION}>
-      <h2 className={H2}>כל הכסף של הבית</h2>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Stat label="סך הכל" value={nis(n.total_ils)} />
-        <Stat label="זמין היום" value={nis(n.liquid_ils)} />
-        <Stat label="נעול (פנסיה וכו׳)" value={nis(n.locked_ils)} />
-        <Stat
-          label={data.change ? `שינוי מאז ${d(data.change.since)}` : "שינוי בחודש"}
-          value={data.change ? signedNis(data.change.change_ils) : "—"}
-          tone={data.change ? (data.change.change_ils >= 0 ? "pos" : "neg") : undefined}
-        />
-      </div>
-      {n.total_ils > 0 && (
-        <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-inset" aria-hidden>
-          <div className="bg-forest" style={{ width: `${(n.liquid_ils / n.total_ils) * 100}%` }} />
+    <>
+      <section className="rounded-3xl bg-hero p-5 text-hero-ink shadow-card sm:p-6">
+        <h2 className="text-sm text-hero-soft">כל הכסף של הבית</h2>
+        <div className="mt-1 font-serif text-4xl font-bold tabular-nums">{nis(n.total_ils)}</div>
+        {data.change && (
+          <div className="mt-2 inline-flex rounded-xl bg-white/15 px-2.5 py-0.5 text-sm">
+            {signedNis(data.change.change_ils)} מאז {d(data.change.since)}
+          </div>
+        )}
+        <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-white/20" aria-hidden>
+          <div className="rounded-full bg-hero-soft" style={{ width: `${(n.liquid_ils / n.total_ils) * 100}%` }} />
+        </div>
+        <div className="mt-2 flex justify-between text-sm text-hero-soft">
+          <span>
+            זמין היום <span className="font-semibold text-hero-ink">{nis(n.liquid_ils)}</span>
+          </span>
+          <span>
+            נעול <span className="font-semibold text-hero-ink">{nis(n.locked_ils)}</span>
+          </span>
+        </div>
+      </section>
+      {kindTiles.length > 0 && (
+        <div className={`grid gap-2.5 ${kindTiles.length >= 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
+          {kindTiles.map((t) => (
+            <div key={t.label} className="rounded-2xl bg-card px-3 py-3 shadow-card ring-1 ring-line/60">
+              <div className="flex items-center gap-1.5 text-xs text-muted">
+                <span className={`h-2 w-2 rounded-full ${t.dot}`} aria-hidden />
+                {t.label}
+              </div>
+              <div className="mt-1.5 font-serif text-lg font-semibold tabular-nums">{nis(t.value)}</div>
+            </div>
+          ))}
         </div>
       )}
-      <div className="mt-4 grid gap-2 text-sm text-muted sm:grid-cols-2">
-        <div>
-          <div className="mb-1 text-xs text-faint">זמין</div>
-          {liquidParts.length === 0 ? "—" : liquidParts.map(([k, v]) => (
-            <div key={k}>
-              {PART_LABELS[k]}: <span className="text-ink">{nis(v)}</span>
-            </div>
-          ))}
+      <details className="rounded-2xl bg-card px-4 py-3 text-sm shadow-card ring-1 ring-line/60">
+        <summary className="cursor-pointer select-none text-muted">פירוט: מה זמין ומה נעול</summary>
+        <div className="mt-3 grid gap-3 text-muted sm:grid-cols-2">
+          <div>
+            <div className="mb-1 text-xs text-faint">זמין</div>
+            {liquidParts.length === 0 ? "—" : liquidParts.map(([k, v]) => (
+              <div key={k}>
+                {PART_LABELS[k]}: <span className="text-ink">{nis(v)}</span>
+              </div>
+            ))}
+          </div>
+          <div>
+            <div className="mb-1 text-xs text-faint">נעול</div>
+            {lockedParts.length === 0 ? "—" : lockedParts.map(([k, v]) => (
+              <div key={k}>
+                {PART_LABELS[k]}: <span className="text-ink">{nis(v)}</span>
+              </div>
+            ))}
+          </div>
         </div>
-        <div>
-          <div className="mb-1 text-xs text-faint">נעול</div>
-          {lockedParts.length === 0 ? "—" : lockedParts.map(([k, v]) => (
-            <div key={k}>
-              {PART_LABELS[k]}: <span className="text-ink">{nis(v)}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-      <p className="mt-3 text-xs text-faint">
-        {n.portfolio_missing_fx && "התיק לא נכלל כי שער הדולר לא זמין כרגע. "}
-        {stale && `שווי התיק לפי הדוח האחרון מ-${d(stale.as_of)}. `}
-        {n.portfolios.some((p) => p.owners.length > 1) && "תיק משותף נספר פעם אחת. "}
-        {!data.change && "השינוי החודשי יופיע אחרי חודש של נתונים."}
-      </p>
-    </section>
+        <p className="mt-3 text-xs text-faint">
+          {n.portfolio_missing_fx && "התיק לא נכלל כי שער הדולר לא זמין כרגע. "}
+          {stale && `שווי התיק לפי הדוח האחרון מ-${d(stale.as_of)}. `}
+          {n.portfolios.some((p) => p.owners.length > 1) && "תיק משותף נספר פעם אחת. "}
+          {!data.change && "השינוי החודשי יופיע אחרי חודש של נתונים."}
+        </p>
+      </details>
+    </>
   );
 }
 
@@ -403,7 +473,7 @@ function GoalRow({ g, onEdit, onDelete }: { g: Goal; onEdit: () => void; onDelet
   const p = g.progress;
   const width = Math.max(0, Math.min(100, p.pct));
   return (
-    <div className="rounded-[3px] border border-line p-3">
+    <div className="rounded-xl border border-line p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="font-medium text-ink">{g.name}</div>
         <div className="text-sm text-muted">
@@ -469,7 +539,7 @@ function GoalForm({
   const toggle = (k: NetWorthPart) =>
     setCounts((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
   return (
-    <div className="space-y-3 rounded-[3px] border border-line bg-inset/40 p-3">
+    <div className="space-y-3 rounded-xl border border-line bg-inset/40 p-3">
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="שם היעד">
           <input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} placeholder="דירה" />
@@ -605,8 +675,9 @@ function FilterChip({
   return (
     <button
       onClick={onClick}
-      className={`rounded-full border px-3 py-1 text-sm ${
-        active ? "border-forest bg-wash-pos text-forest" : "border-line text-label hover:text-ink"
+      aria-pressed={active}
+      className={`min-h-9 rounded-full border px-4 text-sm ${
+        active ? "border-forest bg-forest font-semibold text-on-accent" : "border-line bg-card text-ink hover:border-forest"
       }`}
     >
       {children}
@@ -619,7 +690,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "po
     <div>
       <div className="text-xs text-faint">{label}</div>
       <div
-        className={`mt-1 font-serif text-xl ${
+        className={`mt-1 font-serif text-xl font-semibold tabular-nums ${
           tone === "pos" ? "text-forest" : tone === "neg" ? "text-terracotta" : "text-ink"
         }`}
       >
@@ -643,7 +714,7 @@ function Reminders({
   return (
     <section className={SECTION}>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className={H2 + " mb-0"}>תזכורות פתוחות</h2>
+        <h2 className={H2 + " mb-0"}>מה מחכה לכם</h2>
         <button
           className={BTN}
           onClick={() =>
@@ -666,14 +737,25 @@ function Reminders({
       ) : (
         <ul className="space-y-3">
           {h.reminders.map((r) => (
-            <li key={r.key} className="border-r-2 border-ochre pr-3">
-              <div className="text-sm font-medium">
+            <li key={r.key} className="flex gap-3">
+              <span
+                className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[13px] bg-wash-neg text-terracotta"
+                aria-hidden
+              >
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                </svg>
+              </span>
+              <div className="min-w-0 flex-1">
+              <div className="text-[15px] font-semibold">
                 {r.title_he}
                 {r.member_id != null && (
                   <span className="mr-2 text-xs text-faint">({memberName.get(r.member_id)})</span>
                 )}
               </div>
               <div className="mt-0.5 whitespace-pre-line text-sm text-muted">{r.body_he}</div>
+              </div>
             </li>
           ))}
         </ul>
@@ -690,7 +772,10 @@ function Flags({ h, memberName }: { h: Household; memberName: Map<number, string
       <ul className="space-y-2 text-sm">
         {h.flags.map((f, i) => (
           <li key={`${f.code}-${f.ref}-${i}`} className="flex gap-2">
-            <span className={f.level === "warn" ? "text-terracotta" : "text-ochre"}>●</span>
+            <span
+              className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${f.level === "warn" ? "bg-terracotta" : "bg-ochre"}`}
+              aria-hidden
+            />
             <span>
               {f.text_he}
               <span className="mr-2 text-xs text-faint">({memberName.get(f.member_id)})</span>
@@ -1290,7 +1375,7 @@ function TaxYearForm({
   const fromTri = (v: string) => (v === "" ? null : v === "yes");
 
   return (
-    <div className="rounded-[3px] border border-line p-4">
+    <div className="rounded-xl border border-line p-4">
       <div className="mb-3 text-sm font-medium">{member.display_name}</div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="כמה מעסיקים במקביל">
@@ -1426,7 +1511,7 @@ function MembersPanel({ h, run }: { h: Household; run: Run }) {
         ))}
       </ul>
       {invite && (
-        <p className="mb-4 rounded-[3px] bg-inset px-3 py-2 text-sm">
+        <p className="mb-4 rounded-xl bg-inset px-3 py-2 text-sm">
           הקוד ל{invite.member}: <span className="font-mono font-semibold">{invite.code}</span>. הוא
           בתוקף 48 שעות. מתחברים עם המשתמש שלהם, נכנסים לעמוד הזה ומדביקים אותו ב&quot;הצטרפות לבית&quot;.
         </p>

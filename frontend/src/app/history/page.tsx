@@ -51,14 +51,14 @@ interface TrendTooltipProps {
   payload?: { payload: TrendPoint }[];
 }
 
-const SP500_COLOR = "#A89E8E"; // warm gray
-const NASDAQ_COLOR = "#B07D2B"; // ochre
+const SP500_COLOR = "#8C9C98"; // grey
+const NASDAQ_COLOR = "#E07B3A"; // orange
 
 function TrendTooltip({ active, payload, fmt }: TrendTooltipProps & { fmt: Fmt }) {
   if (!active || !payload?.length) return null;
   const p = payload[0].payload;
   return (
-    <div className="rounded-[3px] border border-line bg-card px-3 py-2 text-xs shadow-lg">
+    <div className="rounded-xl border border-line bg-card px-3 py-2 text-xs shadow-lg">
       <p className="text-muted">{p.label}</p>
       <p className="font-mono text-ink">
         התיק {pct(p.portfolioPct)}{" "}
@@ -104,7 +104,7 @@ function ValueTrendChart({ series, fmt }: { series: ReportSeriesPoint[]; fmt: Fm
   const hasNasdaq = data.some((d) => d.nasdaqPct != null);
 
   return (
-    <section className="mt-8 rounded-[4px] border border-line bg-card p-5">
+    <section className="mt-8 rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-serif text-lg font-medium tracking-wide text-ink">
           התשואה שלכם מול השוק
@@ -119,7 +119,7 @@ function ValueTrendChart({ series, fmt }: { series: ReportSeriesPoint[]; fmt: Fm
                 type="checkbox"
                 checked={showSp500}
                 onChange={(e) => setShowSp500(e.target.checked)}
-                className="h-3 w-3 cursor-pointer accent-[#A89E8E]"
+                className="h-3 w-3 cursor-pointer accent-[#8C9C98]"
               />
               <span
                 className="h-0.5 w-4 rounded"
@@ -134,7 +134,7 @@ function ValueTrendChart({ series, fmt }: { series: ReportSeriesPoint[]; fmt: Fm
                 type="checkbox"
                 checked={showNasdaq}
                 onChange={(e) => setShowNasdaq(e.target.checked)}
-                className="h-3 w-3 cursor-pointer accent-[#B07D2B]"
+                className="h-3 w-3 cursor-pointer accent-[#E07B3A]"
               />
               <span
                 className="h-0.5 w-4 rounded"
@@ -147,17 +147,17 @@ function ValueTrendChart({ series, fmt }: { series: ReportSeriesPoint[]; fmt: Fm
       </div>
       <ResponsiveContainer width="100%" height={220}>
         <LineChart data={data} margin={{ top: 5, right: 12, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke="#ECE5D8" strokeDasharray="3 3" />
+          <CartesianGrid stroke="#E4E9E7" strokeDasharray="3 3" />
           <XAxis
             dataKey="label"
-            stroke="#8A8175"
+            stroke="#566664"
             fontSize={11}
             tickLine={false}
-            axisLine={{ stroke: "#ECE5D8" }}
+            axisLine={{ stroke: "#E4E9E7" }}
             minTickGap={24}
           />
           <YAxis
-            stroke="#8A8175"
+            stroke="#566664"
             fontSize={11}
             tickLine={false}
             axisLine={false}
@@ -166,7 +166,7 @@ function ValueTrendChart({ series, fmt }: { series: ReportSeriesPoint[]; fmt: Fm
           />
           <Tooltip content={<TrendTooltip fmt={fmt} />} />
           {/* Baseline: 0% = the first report. */}
-          <ReferenceLine y={0} stroke="#D8CFC0" strokeDasharray="2 2" />
+          <ReferenceLine y={0} stroke="#CBD3D0" strokeDasharray="2 2" />
           {hasSp500 && showSp500 && (
             <Line
               type="monotone"
@@ -194,9 +194,9 @@ function ValueTrendChart({ series, fmt }: { series: ReportSeriesPoint[]; fmt: Fm
           <Line
             type="monotone"
             dataKey="portfolioPct"
-            stroke="#2F5D45"
+            stroke="#0F6E64"
             strokeWidth={2}
-            dot={{ r: 3, fill: "#2F5D45" }}
+            dot={{ r: 3, fill: "#0F6E64" }}
             activeDot={{ r: 5 }}
             isAnimationActive={false}
           />
@@ -288,7 +288,7 @@ export default function HistoryPage() {
           </div>
         )}
         {load === "ready" && reports.length === 0 && (
-          <p className="mt-8 rounded-[4px] border border-dashed border-line px-4 py-10 text-center text-sm text-faint">
+          <p className="mt-8 rounded-2xl border border-dashed border-line px-4 py-10 text-center text-sm text-faint">
             עוד אין דוחות. אפשר להפיק דוח מעמוד ההשקעות.
           </p>
         )}
@@ -304,7 +304,7 @@ export default function HistoryPage() {
                 <li key={r.report_id}>
                   <button
                     onClick={() => openReport(r.report_id)}
-                    className={`no-print flex min-h-[40px] w-full items-center justify-between gap-4 rounded-[4px] border px-4 py-3 text-start transition-colors ${
+                    className={`no-print flex min-h-[40px] w-full items-center justify-between gap-4 rounded-2xl border px-4 py-3 text-start transition-colors ${
                       isSel
                         ? "border-forest bg-wash-pos"
                         : "border-line bg-card hover:bg-inset"

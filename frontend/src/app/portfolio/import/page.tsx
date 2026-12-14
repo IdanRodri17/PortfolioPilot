@@ -335,7 +335,7 @@ export default function PortfolioImportPage() {
         {stage === "input" && (
           <div className="mt-8 space-y-4">
             {/* Mode tabs */}
-            <div className="inline-flex rounded-[4px] border border-line p-1">
+            <div className="inline-flex rounded-2xl border border-line p-1">
               {(["csv", "text"] as ImportMode[]).map((m) => (
                 <button
                   key={m}
@@ -343,8 +343,8 @@ export default function PortfolioImportPage() {
                     setMode(m);
                     setParseError(null);
                   }}
-                  className={`min-h-[40px] rounded-[2px] px-4 py-1.5 text-sm transition-colors ${
-                    mode === m ? "bg-forest text-paper" : "text-muted hover:text-ink"
+                  className={`min-h-[40px] rounded-lg px-4 py-1.5 text-sm transition-colors ${
+                    mode === m ? "bg-forest text-on-accent" : "text-muted hover:text-ink"
                   }`}
                 >
                   {m === "csv" ? "CSV / גיליון" : "תיאור במילים"}
@@ -352,13 +352,13 @@ export default function PortfolioImportPage() {
               ))}
             </div>
 
-            <section className="rounded-[4px] border border-line bg-card p-5">
+            <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
               <textarea
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder={mode === "csv" ? CSV_PLACEHOLDER : TEXT_PLACEHOLDER}
                 rows={8}
-                className="min-h-[180px] w-full resize-y rounded-[3px] border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
+                className="min-h-[180px] w-full resize-y rounded-xl border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
               />
               {mode === "csv" ? (
                 <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -392,7 +392,7 @@ export default function PortfolioImportPage() {
               <button
                 onClick={handlePreview}
                 disabled={parsing || !content.trim()}
-                className="min-h-[40px] rounded-[2px] bg-forest px-4 py-2 font-medium text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
+                className="min-h-[40px] rounded-lg bg-forest px-4 py-2 font-medium text-on-accent transition-colors hover:bg-forest-deep disabled:opacity-50"
               >
                 {parsing ? "קורא…" : "תצוגה מקדימה"}
               </button>
@@ -406,7 +406,7 @@ export default function PortfolioImportPage() {
         {stage === "preview" && (
           <div className="mt-8 space-y-6">
             {/* Summary */}
-            <div className="rounded-[4px] border border-line bg-inset p-4 text-sm">
+            <div className="rounded-2xl border border-line bg-inset p-4 text-sm">
               <span className="text-ink">
                 {readyCount} מוכנים
                 {needFixCount > 0 && (
@@ -468,7 +468,7 @@ export default function PortfolioImportPage() {
                               updateRow(row.id, "symbol", e.target.value.toUpperCase())
                             }
                             placeholder="AAPL"
-                            className={`min-h-[40px] w-full rounded-[3px] border bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:outline-none sm:w-28 ${
+                            className={`min-h-[40px] w-full rounded-xl border bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:outline-none sm:w-28 ${
                               invalid
                                 ? "border-neg-line focus:border-terracotta"
                                 : "border-field focus:border-forest"
@@ -480,7 +480,7 @@ export default function PortfolioImportPage() {
                             type="text"
                             inputMode="decimal"
                             placeholder="כמות (0.5)"
-                            className="min-h-[40px] min-w-0 flex-1 rounded-[3px] border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
+                            className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
                           />
                           <input
                             value={row.buyPrice}
@@ -492,13 +492,13 @@ export default function PortfolioImportPage() {
                                 ? `מחיר קנייה (${status.currency === "ILS" ? "₪" : "$"})`
                                 : "מחיר קנייה (לא חובה)"
                             }
-                            className="min-h-[40px] min-w-0 flex-1 rounded-[3px] border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
+                            className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
                           />
                         </div>
                         <button
                           onClick={() => removeRow(row.id)}
                           aria-label={`הסרת ${row.symbol || "הנכס"}`}
-                          className="min-h-[40px] shrink-0 rounded-[2px] px-2 py-2 text-faint transition-colors hover:text-terracotta"
+                          className="min-h-[40px] shrink-0 rounded-lg px-2 py-2 text-faint transition-colors hover:text-terracotta"
                         >
                           ✕
                         </button>
@@ -529,13 +529,13 @@ export default function PortfolioImportPage() {
 
             {/* Merge vs replace */}
             <section className="space-y-2">
-              <div className="inline-flex rounded-[4px] border border-line p-1">
+              <div className="inline-flex rounded-2xl border border-line p-1">
                 {(["merge", "replace"] as MergeMode[]).map((m) => (
                   <button
                     key={m}
                     onClick={() => setMergeMode(m)}
-                    className={`min-h-[40px] rounded-[2px] px-3 py-1.5 text-sm transition-colors ${
-                      mergeMode === m ? "bg-forest text-paper" : "text-muted hover:text-ink"
+                    className={`min-h-[40px] rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                      mergeMode === m ? "bg-forest text-on-accent" : "text-muted hover:text-ink"
                     }`}
                   >
                     {m === "merge" ? "הוספה לתיק הקיים" : "החלפת הכל"}
@@ -554,7 +554,7 @@ export default function PortfolioImportPage() {
               <button
                 onClick={handleSave}
                 disabled={saving || hasInvalidTicker || hasDuplicate || rows.length === 0}
-                className="min-h-[40px] rounded-[2px] bg-forest px-4 py-2 font-medium text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
+                className="min-h-[40px] rounded-lg bg-forest px-4 py-2 font-medium text-on-accent transition-colors hover:bg-forest-deep disabled:opacity-50"
               >
                 {saving
                   ? "שומר…"

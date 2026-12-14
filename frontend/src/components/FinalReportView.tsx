@@ -72,9 +72,9 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 
 function InsightCard({ insight }: { insight: MarketInsight }) {
   return (
-    <div className="rounded-[4px] border border-line bg-card p-4">
+    <div className="rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-4">
       <div className="mb-2 flex items-center gap-2">
-        <span className="rounded-[2px] bg-chip px-1.5 py-0.5 font-mono text-xs text-ink">
+        <span className="rounded-lg bg-chip px-1.5 py-0.5 font-mono text-xs text-ink">
           {insight.asset}
         </span>
         <span
@@ -91,7 +91,7 @@ function InsightCard({ insight }: { insight: MarketInsight }) {
 function RecommendationRow({ rec }: { rec: RebalancingRecommendation }) {
   const meta = ACTION_META[rec.action];
   return (
-    <div className="flex items-start gap-3 rounded-[4px] border border-line bg-card p-3">
+    <div className="flex items-start gap-3 rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-3">
       <span className={`mt-0.5 font-serif text-lg font-medium ${meta.text}`}>
         {meta.arrow}
       </span>
@@ -119,22 +119,22 @@ const CONCENTRATION_META: Record<
   unknown: { label: "לא ידוע", chip: "bg-chip text-label" },
 };
 
-// Editorial green ramp (largest slice first); neutrals tail off for long lists.
+// Teal ramp (largest slice first); the kind colours tail off for long lists.
 const SECTOR_COLORS = [
-  "#2f5d45",
-  "#4a7a5c",
-  "#6e9a7e",
-  "#9dbca6",
-  "#c9d8cc",
-  "#a89e8e",
-  "#cdbfa0",
+  "#0f6e64",
+  "#139c8d",
+  "#4fb8a9",
+  "#8fd3c7",
+  "#c5e8e1",
+  "#6c5ce0",
+  "#e07b3a",
 ];
 
 function ConcentrationSection({ data }: { data: SectorConcentration }) {
   const meta = CONCENTRATION_META[data.concentration] ?? CONCENTRATION_META.unknown;
   const scorePct = Math.round(data.diversification_score * 100);
   return (
-    <section className="h-full rounded-[4px] border border-line bg-card p-5">
+    <section className="h-full rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-serif text-lg font-normal text-ink">
           ריכוזיות לפי ענף
@@ -185,7 +185,7 @@ function ConcentrationSection({ data }: { data: SectorConcentration }) {
 
 // Toolbar button (Share / Export) — hairline, no glow.
 const toolBtn =
-  "rounded-[2px] border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:bg-inset";
+  "rounded-lg border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:bg-inset";
 
 export function FinalReportView({
   report,
@@ -270,7 +270,7 @@ export function FinalReportView({
     <div className="@container space-y-5">
       {/* Share / export (V15b) — hidden in the printed PDF */}
       <div className="no-print flex flex-wrap items-center justify-end gap-2">
-        <div className="inline-flex overflow-hidden rounded-[2px] border border-line text-xs">
+        <div className="inline-flex overflow-hidden rounded-lg border border-line text-xs">
           <button
             onClick={() => setBase("USD")}
             className={`px-2.5 py-1.5 transition-colors ${
@@ -308,10 +308,10 @@ export function FinalReportView({
       {diff && <SinceLastReport diff={diff} />}
 
       {/* Valuation header */}
-      <section className="rounded-[4px] border border-line bg-card p-5 sm:p-6">
+      <section className="rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+            <p className="font-serif text-base font-semibold text-ink">
               שווי התיק
             </p>
             <p className="mt-1.5 font-serif text-4xl font-medium tracking-[-0.02em] text-ink sm:text-5xl">
@@ -355,7 +355,7 @@ export function FinalReportView({
             )}
           </div>
           <div className="min-w-[10rem]">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+            <p className="font-serif text-base font-semibold text-ink">
               רמת ביטחון · {conf.label}
             </p>
             <div className="mt-2 flex items-center gap-2">
@@ -372,7 +372,7 @@ export function FinalReportView({
 
         {/* Value-weighted allocation (V10a) */}
         <div className="mt-5 border-t border-line pt-4">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+          <p className="mb-3 font-serif text-base font-semibold text-ink">
             חלוקה
           </p>
           <AllocationDonut
@@ -384,7 +384,7 @@ export function FinalReportView({
       </section>
 
       {/* Market insights — full width, multi-column card wall */}
-      <section className="rounded-[4px] border border-line bg-card p-5">
+      <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
         <SectionHeading>מה קורה בשוק</SectionHeading>
         <div className="grid gap-3 @xl:grid-cols-2 @4xl:grid-cols-3">
           {insights.map((insight) => (
@@ -399,10 +399,10 @@ export function FinalReportView({
           <ConcentrationSection data={report.sector_concentration!} />
         )}
 
-        <section className="h-full rounded-[4px] border border-line bg-card p-5">
+        <section className="h-full rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-5">
           <SectionHeading>המלצות איזון</SectionHeading>
           {report.rebalancing_recommendations.length === 0 ? (
-            <p className="rounded-[4px] bg-wash-pos px-3 py-2 text-sm text-forest">
+            <p className="rounded-2xl bg-wash-pos px-3 py-2 text-sm text-forest">
               אין צורך לשנות. התיק מתאים לרמת הסיכון שבחרתם.
             </p>
           ) : (
@@ -419,8 +419,8 @@ export function FinalReportView({
       {adviceReview && <AdviceReportCard review={adviceReview} />}
 
       {/* Narrative — measure capped for readability even on a wide report */}
-      <section className="rounded-[4px] border border-line bg-card p-5">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+      <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
+        <p className="mb-3 font-serif text-base font-semibold text-ink">
           סיכום
         </p>
         <div className="space-y-3">

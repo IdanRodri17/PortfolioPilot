@@ -22,13 +22,13 @@ import {
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
 
-const SECTION = "rounded-[4px] border border-line bg-card p-5";
-const H2 = "text-xs font-semibold uppercase tracking-[0.12em] text-faint";
+const SECTION = "rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60";
+const H2 = "font-serif text-base font-semibold text-ink";
 const BTN =
-  "rounded-[3px] border border-line bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest disabled:opacity-50";
+  "rounded-xl border border-line bg-inset min-h-10 px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-forest disabled:opacity-50";
 const BTN_PRIMARY =
-  "rounded-[3px] bg-forest px-3 py-1.5 text-sm text-white transition-opacity hover:opacity-90 disabled:opacity-50";
-const INPUT = "rounded-[3px] border border-line bg-inset px-2 py-1 text-sm text-ink";
+  "rounded-xl bg-forest min-h-10 px-4 py-2 text-sm font-medium text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50";
+const INPUT = "rounded-xl border border-line bg-inset min-h-10 px-3 py-2 text-base sm:text-sm text-ink";
 
 const nis = (n: number | null | undefined) =>
   n == null ? "—" : `₪${Math.round(n).toLocaleString("he-IL")}`;
@@ -145,7 +145,7 @@ function ChildRow({ c, onEdit, onDelete }: { c: Child; onEdit: () => void; onDel
   const where = c.held_at === "bank" ? "בבנק" : "בקופת גמל";
   const nextGrant = c.milestones.find((m) => !m.past && m.ils);
   return (
-    <div className="rounded-[3px] border border-line p-3">
+    <div className="rounded-xl border border-line p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="font-medium text-ink">
           {c.name}
@@ -272,7 +272,7 @@ function ChildForm({
   const [balanceDate, setBalanceDate] = useState(initial?.balance_date ?? "");
   const valid = name.trim() !== "" && birth !== "" && (balance === "" || balanceDate !== "");
   return (
-    <div className="space-y-3 rounded-[3px] border border-line bg-inset/40 p-3">
+    <div className="space-y-3 rounded-xl border border-line bg-inset/40 p-3">
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="שם או כינוי">
           <input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} />

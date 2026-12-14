@@ -16,7 +16,7 @@ import { SENTIMENT_LABEL } from "@/lib/he";
 export function SinceLastReport({ diff }: { diff: ReportDiff }) {
   if (diff.first_report) {
     return (
-      <div className="rounded-[4px] border border-line bg-card px-4 py-2.5 text-sm text-faint">
+      <div className="rounded-3xl bg-card shadow-card ring-1 ring-line/60 px-4 py-2.5 text-sm text-faint">
         זה הדוח הראשון, אז עוד אין למה להשוות.
       </div>
     );
@@ -77,9 +77,9 @@ export function SinceLastReport({ diff }: { diff: ReportDiff }) {
   }
 
   return (
-    <div className="rounded-[4px] border border-line bg-card px-4 py-3">
+    <div className="rounded-3xl bg-card shadow-card ring-1 ring-line/60 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+        <span className="font-serif text-base font-semibold text-ink">
           מאז הדוח הקודם
         </span>
         {chips.length > 0 ? (

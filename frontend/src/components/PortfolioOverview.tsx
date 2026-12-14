@@ -50,8 +50,8 @@ export function PortfolioOverview({ userId }: { userId: string }) {
   }, [userId]);
 
   return (
-    <section className="rounded-[4px] border border-line bg-card p-5">
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+    <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
+      <h2 className="mb-3 font-serif text-base font-semibold text-ink">
         מה יש בתיק
       </h2>
 
@@ -86,9 +86,9 @@ export function PortfolioOverview({ userId }: { userId: string }) {
               .map(([symbol, qty]) => (
                 <li
                   key={symbol}
-                  className="flex items-center justify-between rounded-[2px] px-3 py-2 odd:bg-chip"
+                  className="flex items-center justify-between rounded-lg px-3 py-2 odd:bg-chip"
                 >
-                  <span className="rounded-[2px] bg-chip px-1.5 py-0.5 font-mono text-xs text-ink">
+                  <span className="rounded-lg bg-chip px-1.5 py-0.5 font-mono text-xs text-ink">
                     {symbol}
                   </span>
                   <span className="font-mono text-sm text-label">{qty}</span>

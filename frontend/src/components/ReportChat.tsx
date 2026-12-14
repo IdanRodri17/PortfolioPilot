@@ -59,7 +59,7 @@ export function ReportChat({ reportId }: { reportId: string }) {
   }
 
   return (
-    <section className="rounded-[4px] border border-line bg-card p-5">
+    <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
       <h2 className="mb-3 font-serif text-lg font-medium tracking-wide text-ink">
         שאלה על הדוח
       </h2>
@@ -75,7 +75,7 @@ export function ReportChat({ reportId }: { reportId: string }) {
                   : "text-sm leading-relaxed text-muted"
               }
             >
-              <span className="me-2 text-xs uppercase tracking-wider text-faint">
+              <span className="me-2 text-xs font-medium text-faint">
                 {m.role === "user" ? "שאלה" : "תשובה"}
               </span>
               {m.text ||
@@ -91,12 +91,12 @@ export function ReportChat({ reportId }: { reportId: string }) {
           onChange={(e) => setInput(e.target.value)}
           placeholder="למה הדוח ממליץ על זה?"
           disabled={streaming}
-          className="min-h-[40px] flex-1 rounded-[3px] border border-field bg-card px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none disabled:opacity-50"
+          className="min-h-[40px] flex-1 rounded-xl border border-field bg-card px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none disabled:opacity-50"
         />
         <button
           type="submit"
           disabled={streaming || input.trim() === ""}
-          className="min-h-[40px] rounded-[2px] bg-forest px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
+          className="min-h-[40px] rounded-lg bg-forest px-4 py-2 text-sm font-medium text-on-accent transition-colors hover:bg-forest-deep disabled:opacity-50"
         >
           {streaming ? "…" : "לשאול"}
         </button>
