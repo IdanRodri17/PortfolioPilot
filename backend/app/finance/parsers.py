@@ -494,6 +494,74 @@ def _first_where(el, pred) -> str | None:
     return None
 
 
+# V43: the per-deposit rows of the product file. In the unified clearing-house
+# structure each <PerutHafkadotMetchilatShana> under <PirteiTaktziv> is one
+# deposit since the start of the year: the salary month (CHODESH-SACHAR), the
+# value date (TAARICH-ERECH-HAFKADA), the amount paid (SCHUM-HAFKADA-SHESHULAM),
+# who paid it (SUG-MAFKID: 1 employee, 2 employer, 6 a transfer between funds)
+# and the salary it was taken from (SACHAR-BERAMAT-HAFKADA). Some files wrap
+# the rows in one container element, so both shapes are read.
+_DEPOSIT_TAGS = {"PerutHafkadotMetchilatShana", "PERUT-HAFKADOT-METCHILAT-SHANA"}
+MAX_DEPOSIT_ROWS = 600
+
+
+def parse_month(raw) -> date | None:
+    """'202609', '09/2026', '2026-09' or a full date -> the 1st of that month."""
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    m = re.fullmatch(r"(\d{4})(\d{2})", s) or re.fullmatch(r"(\d{4})[-/.](\d{1,2})", s)
+    if m:
+        y, mo = int(m.group(1)), int(m.group(2))
+    else:
+        m = re.fullmatch(r"(\d{1,2})[-/.](\d{4})", s)
+        if m:
+            y, mo = int(m.group(2)), int(m.group(1))
+        else:
+            d = parse_date(s)
+            if d is None:
+                return None
+            y, mo = d.year, d.month
+    if not (1 <= mo <= 12 and 1990 <= y <= 2100):
+        return None
+    return date(y, mo, 1)
+
+
+def _has_amount(el) -> bool:
+    return any("SCHUM" in _local(c.tag).upper() for c in el)
+
+
+def _deposit_rows(acc) -> list[dict]:
+    rows_el = []
+    for el in acc.iter():
+        if _local(el.tag) not in _DEPOSIT_TAGS:
+            continue
+        if _has_amount(el):
+            rows_el.append(el)
+        else:
+            rows_el.extend(c for c in el if _has_amount(c))
+    out = []
+    for el in rows_el[:MAX_DEPOSIT_ROWS]:
+        amount = parse_number(
+            _first(el, ("SCHUM-HAFKADA-SHESHULAM",))
+            or _first_where(el, lambda t: "SCHUM" in t and "HAFKADA" in t)
+            or _first_where(el, lambda t: "SCHUM" in t)
+        )
+        if amount is None:
+            continue
+        out.append(
+            {
+                "salary_month": parse_month(_first_where(el, lambda t: "CHODESH" in t and ("SACHAR" in t or "MASKORET" in t))),
+                "value_date": parse_date(_first_where(el, lambda t: "TAARICH" in t and "HAFKADA" in t)),
+                "amount_ils": amount,
+                "depositor": _first_where(el, lambda t: t in ("SUG-MAFKID", "SUG-HAMAFKID")),
+                "component": _first_where(el, lambda t: t in ("SUG-HAFRASHA", "KOD-SUG-HAFRASHA")),
+                "salary_ils": parse_number(_first_where(el, lambda t: "SACHAR" in t and "HAFKADA" in t)),
+            }
+        )
+    return out
+
+
 def parse_mislaka_xml(data: bytes) -> tuple[list[dict], list[str]]:
     if len(data) > MAX_UPLOAD_BYTES:
         raise ImportFormatError("הקובץ גדול מ-5MB.")
@@ -573,6 +641,20 @@ def parse_mislaka_xml(data: bytes) -> tuple[list[dict], list[str]]:
             "employer": _first_where(acc, lambda t: "SHEM-MAASIK" in t),
             "source": "mislaka_xml",
         }
+        deposits = _deposit_rows(acc)  # V43
+        if deposits:
+            row["deposits"] = deposits
+            dates = [d["value_date"] for d in deposits if d["value_date"]]
+            if dates:
+                row["last_deposit_date"] = max(dates)
+            # The monthly deposit is the whole latest month (employee + employer
+            # + severance), not just the first row's part. Transfers don't count.
+            months = [d["salary_month"] for d in deposits if d["salary_month"] and d["depositor"] != "6"]
+            if months:
+                last = max(months)
+                row["monthly_deposit_ils"] = round(
+                    sum(d["amount_ils"] for d in deposits if d["salary_month"] == last and d["depositor"] != "6"), 2
+                )
         for f in ("balance_ils", "fee_deposit_pct", "fee_balance_pct", "opened_date"):
             if row[f] is None:
                 missing.add(f)

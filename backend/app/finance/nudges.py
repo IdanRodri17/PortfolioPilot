@@ -94,7 +94,7 @@ def enrich(r: dict, today: date) -> dict:
     out.setdefault("source_url", None)
     if out["days_left"] is not None and 0 <= out["days_left"] <= URGENT_DAYS:
         out["priority"] = 1
-    elif r.get("kind") in ("tax", "insurance", "reserve"):
+    elif r.get("kind") in ("tax", "insurance", "reserve", "deposits"):
         out["priority"] = 2
     else:
         out["priority"] = 3
