@@ -10,6 +10,12 @@ language, over the channels its DeliveryPreference has on.
 A reminder's key is marked sent only after at least one channel delivered it,
 so a household with no channel set up sees reminders on the dashboard and gets
 them by message once a channel is connected.
+
+V42: every source is gathered by collect_reminders (also used by the finance
+page and the digests), the money calendar is one more source, and the nudge
+engine (app/finance/nudges.py) decides what goes out: snoozed and dismissed
+reminders stay quiet, at most `weekly_cap` go out in 7 days (deadlines within
+a week always do) and a deadline gets one last call 3 days before.
 """
 
 import asyncio
@@ -21,7 +27,7 @@ from app.core.config import get_settings
 from app.db.base import SessionLocal
 from app.db.finance_models import HouseholdMember
 from app.db.models import User
-from app.finance import forgotten_store, goals_store, logic, networth_store
+from app.finance import forgotten_store, goals_store, logic, money_calendar, networth_store, nudge_store, nudges
 from app.finance.render import render_reminders_email, render_reminders_telegram
 from app.tools.email_sender import send_email
 from app.tools.telegram_sender import send_telegram_message
@@ -35,8 +41,22 @@ def _subject(lang: str | None) -> str:
     return "PortfolioPilot · תזכורות כספים" if lang == "he" else "PortfolioPilot · household finance reminders"
 
 
+def collect_reminders(db, owner: str, h: dict, today) -> list[dict]:
+    """V42: every reminder source in one list (the job, the page and the
+    digests all read this, so they agree)."""
+    from app.api.finance import live_usd_ils  # avoid an import cycle at module load
+
+    reminders = logic.compute_reminders(h["members"], h["accounts"], h["policies"], h["tax_years"], today)
+    reminders += _goal_reminders(db, owner, h, today, live_usd_ils)
+    reminders += _tax_reminders(db, h, today)
+    reminders += _forgotten_reminders(db, h, today)  # V40: yearly הר הכסף check
+    reminders += _child_fund_reminders(db, owner, today)  # V41
+    reminders += _calendar_reminders(db, owner, h, today)  # V42
+    return reminders
+
+
 async def run_for_household(owner: str, now: datetime | None = None) -> dict:
-    from app.api.finance import live_usd_ils, load_household  # avoid an import cycle at module load
+    from app.api.finance import load_household  # avoid an import cycle at module load
 
     now = now or datetime.now(_TZ)
     today = now.date()
@@ -44,17 +64,14 @@ async def run_for_household(owner: str, now: datetime | None = None) -> dict:
     try:
         h = load_household(db, owner)
         members = h["members_orm"]
-        reminders = logic.compute_reminders(h["members"], h["accounts"], h["policies"], h["tax_years"], today)
-        reminders += _goal_reminders(db, owner, h, today, live_usd_ils)
-        reminders += _tax_reminders(db, h, today)
-        reminders += forgotten_store.reminders_for(db, h, today)  # V40: yearly הר הכסף check
-        reminders += _child_fund_reminders(db, owner, today)  # V41
+        reminders = collect_reminders(db, owner, h, today)
         state = {m.id: dict(m.reminder_state or {}) for m in members}
         if members:
             state[None] = state[members[0].id]  # household-level reminders live on the first member
-        due = logic.due_reminders(reminders, state)
+        eng = nudge_store.engine_state(members)
+        due, held = nudges.pick_to_send(reminders, state, eng, now)
         if not due:
-            return {"due": 0, "sent": {}}
+            return {"due": 0, "sent": {}, "held_by_cap": len(held)}
         recipients = [db.get(User, m.linked_user_id) for m in members if m.linked_user_id]
         base_url = get_settings().public_app_base_url
         sent: dict[str, dict] = {}
@@ -94,8 +111,11 @@ async def run_for_household(owner: str, now: datetime | None = None) -> dict:
                 st = dict(m.reminder_state or {})
                 st[r["key"]] = stamp
                 m.reminder_state = st  # reassign so SQLAlchemy sees the change
+            eng = nudges.prune(nudges.record_sent(nudge_store.engine_state(members), len(due), now),
+                               {r["key"] for r in reminders}, today)
+            nudge_store.save_engine_state(members, eng)
             db.commit()
-        return {"due": len(due), "sent": sent, "keys": [r["key"] for r in due]}
+        return {"due": len(due), "sent": sent, "keys": [r["key"] for r in due], "held_by_cap": len(held)}
     finally:
         db.close()
 
@@ -124,6 +144,25 @@ def _tax_reminders(db, h: dict, today) -> list[dict]:
     except Exception:  # noqa: BLE001 — the other reminders still go out
         db.rollback()
         logger.exception("tax credit reminders failed")
+        return []
+
+
+def _forgotten_reminders(db, h: dict, today) -> list[dict]:
+    try:
+        return forgotten_store.reminders_for(db, h, today)
+    except Exception:  # noqa: BLE001 — the other reminders still go out
+        db.rollback()
+        logger.exception("forgotten money reminders failed")
+        return []
+
+
+def _calendar_reminders(db, owner: str, h: dict, today) -> list[dict]:
+    """V42: the fixed dates of the money year that apply to this household."""
+    try:
+        return money_calendar.calendar_reminders(today, nudge_store.calendar_context(db, owner, h))
+    except Exception:  # noqa: BLE001 — the other reminders still go out
+        db.rollback()
+        logger.exception("calendar reminders failed for %s", owner)
         return []
 
 
