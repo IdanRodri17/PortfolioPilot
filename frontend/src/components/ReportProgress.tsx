@@ -12,15 +12,15 @@ import type { StatusEventData } from "@/lib/types";
 import type { StreamPhase } from "@/lib/useReportStream";
 
 const STEP_LABEL: Record<string, string> = {
-  memory_loader: "Reading what you told me before",
-  data_ingestion: "Fetching prices",
-  sentiment_agent: "Reading the news",
-  risk_agent: "Checking the mix",
-  macro_context_agent: "Checking the mix",
-  synthesizer: "Writing the report",
-  guardrail: "Checking the numbers",
-  memory_extractor: "Wrapping up",
-  memory_saver: "Saving",
+  memory_loader: "קורא מה שסיפרתם לי בעבר",
+  data_ingestion: "מביא מחירים",
+  sentiment_agent: "קורא חדשות",
+  risk_agent: "בודק את הפיזור",
+  macro_context_agent: "בודק את הפיזור",
+  synthesizer: "כותב את הדוח",
+  guardrail: "בודק את המספרים",
+  memory_extractor: "מסיים",
+  memory_saver: "שומר",
 };
 
 export function ReportProgress({
@@ -32,14 +32,14 @@ export function ReportProgress({
 }) {
   if (phase !== "streaming" && phase !== "saving") return null;
   const last = [...statuses].reverse().find((s) => s.phase === "start");
-  const label = (last && STEP_LABEL[last.node]) || "Starting";
+  const label = (last && STEP_LABEL[last.node]) || "מתחיל";
   return (
     <p className="flex items-center gap-3 rounded-[4px] border border-line bg-card px-4 py-3 text-sm text-muted">
       <span className="relative flex h-2.5 w-2.5">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ochre opacity-75" />
         <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-ochre" />
       </span>
-      {phase === "saving" ? "Saving" : label}…
+      {phase === "saving" ? "שומר" : label}…
     </p>
   );
 }

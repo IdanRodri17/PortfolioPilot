@@ -60,7 +60,7 @@ export function AllocationDonut({
   if (composition.length === 0) {
     return (
       <p className="rounded-[4px] border border-line bg-inset px-3 py-2 text-sm text-muted">
-        No priced holdings to chart yet.
+        עוד אין נכסים עם מחיר להצגה.
       </p>
     );
   }
@@ -113,7 +113,7 @@ export function AllocationDonut({
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">
-            Total
+            סה״כ
           </span>
           <span className="font-serif text-base font-medium tracking-[-0.02em] text-ink">
             {displayMoney(total, base, ilsPerUsd, { compact: true })}
@@ -130,15 +130,15 @@ export function AllocationDonut({
             />
             <span className="font-mono text-ink">{slice.asset}</span>
             <span className="text-muted">{slice.pct}%</span>
-            <span className="ml-auto font-mono text-xs text-faint">
+            <span className="ms-auto font-mono text-xs text-faint">
               {displayMoney(slice.value_usd, base, ilsPerUsd)}
             </span>
             {slice.gain_loss_pct != null && (
               <span
-                className={`w-14 text-right font-mono text-xs ${
+                className={`w-14 text-end font-mono text-xs ${
                   slice.gain_loss_pct >= 0 ? "text-forest" : "text-terracotta"
                 }`}
-                title="Gain/loss vs your buy price"
+                title="רווח או הפסד מול מחיר הקנייה"
               >
                 {slice.gain_loss_pct >= 0 ? "+" : ""}
                 {slice.gain_loss_pct.toFixed(1)}%

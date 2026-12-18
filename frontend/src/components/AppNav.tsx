@@ -12,10 +12,10 @@ import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 
 const LINKS = [
-  { href: "/finance", label: "Household" },
-  { href: "/invest", label: "Investments" },
-  { href: "/history", label: "History" },
-  { href: "/settings", label: "Settings" },
+  { href: "/finance", label: "הכסף של הבית" },
+  { href: "/invest", label: "השקעות" },
+  { href: "/history", label: "היסטוריה" },
+  { href: "/settings", label: "הגדרות" },
 ] as const;
 
 export function AppNav() {
@@ -42,7 +42,7 @@ export function AppNav() {
         onClick={() => signOut({ callbackUrl: "/login" })}
         className="text-label transition-colors hover:text-terracotta"
       >
-        Sign out
+        יציאה
       </button>
     </nav>
   );

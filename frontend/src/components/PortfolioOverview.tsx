@@ -20,6 +20,7 @@
 
 import { useEffect, useState } from "react";
 import { getPortfolio } from "@/lib/api";
+import { RISK_LABEL } from "@/lib/he";
 import type { PortfolioResponse, RiskProfile } from "@/lib/types";
 
 const RISK_STYLES: Record<RiskProfile, string> = {
@@ -51,18 +52,18 @@ export function PortfolioOverview({ userId }: { userId: string }) {
   return (
     <section className="rounded-[4px] border border-line bg-card p-5">
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
-        Holdings
+        מה יש בתיק
       </h2>
 
       {state.status === "loading" && (
         <p className="py-6 text-center text-sm text-faint">
-          Loading portfolio…
+          טוען את התיק…
         </p>
       )}
 
       {state.status === "error" && (
         <p className="py-6 text-center text-sm text-terracotta">
-          Could not load portfolio.
+          לא הצלחתי לטעון את התיק.
         </p>
       )}
 
@@ -72,10 +73,10 @@ export function PortfolioOverview({ userId }: { userId: string }) {
             <span
               className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${RISK_STYLES[state.data.risk_profile]}`}
             >
-              {state.data.risk_profile}
+              {RISK_LABEL[state.data.risk_profile]}
             </span>
             <span className="text-xs text-faint">
-              {Object.keys(state.data.assets).length} assets
+              {Object.keys(state.data.assets).length} נכסים
             </span>
           </div>
 

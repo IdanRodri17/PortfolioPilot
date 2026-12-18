@@ -60,23 +60,23 @@ function rowsToPayload(rows: Row[]): {
   const cost_basis: Record<string, number> = {};
   for (const r of rows) {
     const symbol = r.symbol.trim().toUpperCase();
-    if (!symbol) return { error: "Every holding needs a symbol." };
-    if (symbol in assets) return { error: `Duplicate symbol: ${symbol}.` };
+    if (!symbol) return { error: "לכל נכס צריך סימול." };
+    if (symbol in assets) return { error: `הסימול ${symbol} מופיע פעמיים.` };
     const qty = Number(r.quantity.trim().replace(",", "."));
     if (!Number.isFinite(qty) || qty <= 0) {
-      return { error: `Quantity for ${symbol} must be greater than 0.` };
+      return { error: `הכמות של ${symbol} צריכה להיות גדולה מ-0.` };
     }
     assets[symbol] = qty;
     const bpRaw = r.buyPrice.trim().replace(",", ".");
     if (bpRaw) {
       const bp = Number(bpRaw);
       if (!Number.isFinite(bp) || bp <= 0) {
-        return { error: `Buy price for ${symbol} must be greater than 0.` };
+        return { error: `מחיר הקנייה של ${symbol} צריך להיות גדול מ-0.` };
       }
       cost_basis[symbol] = bp;
     }
   }
-  if (Object.keys(assets).length === 0) return { error: "Nothing to import." };
+  if (Object.keys(assets).length === 0) return { error: "אין מה לייבא." };
   return { assets, cost_basis };
 }
 
@@ -100,26 +100,26 @@ function seedValidation(row: PreviewRow): TickerStatus | undefined {
 function TickerStatusLine({ status }: { status?: TickerStatus }) {
   if (!status) return null;
   if (status.state === "checking")
-    return <p className="mt-1 pl-1 text-xs text-faint">Checking…</p>;
+    return <p className="mt-1 ps-1 text-xs text-faint">בודק…</p>;
   if (status.state === "valid")
     return (
-      <p className="mt-1 pl-1 text-xs text-forest">
+      <p className="mt-1 ps-1 text-xs text-forest">
         {status.name} · {formatMoney(status.price, status.currency)}
       </p>
     );
   if (status.state === "invalid")
     return (
-      <p className="mt-1 pl-1 text-xs text-terracotta">Couldn’t find that ticker.</p>
+      <p className="mt-1 ps-1 text-xs text-terracotta">לא מצאתי את הסימול הזה.</p>
     );
   return (
-    <p className="mt-1 pl-1 text-xs text-ochre">
-      Couldn’t verify right now — you can still save.
+    <p className="mt-1 ps-1 text-xs text-ochre">
+      לא הצלחתי לבדוק כרגע. אפשר לשמור בכל זאת.
     </p>
   );
 }
 
 const CSV_PLACEHOLDER = "symbol,quantity,cost\nAAPL,10,150\nBTC,0.5\nTEVA.TA,100,42.5";
-const TEXT_PLACEHOLDER = "10 Apple, 0.5 BTC, 1000 TEVA bought at 12";
+const TEXT_PLACEHOLDER = "30 VOO, חצי ביטקוין, 1000 טבע שנקנו ב-12";
 
 export default function PortfolioImportPage() {
   const { userId } = useUserId();
@@ -173,7 +173,7 @@ export default function PortfolioImportPage() {
       setPreview(result);
       setStage("preview");
     } catch (e) {
-      setParseError(e instanceof Error ? e.message : "Couldn't parse that.");
+      setParseError(e instanceof Error ? e.message : "לא הצלחתי לקרוא את זה.");
     } finally {
       setParsing(false);
     }
@@ -251,7 +251,7 @@ export default function PortfolioImportPage() {
     try {
       current = await getPortfolioOrNull(userId);
     } catch {
-      setSaveError("Couldn't read your current portfolio — please try again.");
+      setSaveError("לא הצלחתי לקרוא את התיק הנוכחי. כדאי לנסות שוב.");
       setSaving(false);
       return;
     }
@@ -284,7 +284,7 @@ export default function PortfolioImportPage() {
       });
       window.location.assign("/portfolio");
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "Couldn't save.");
+      setSaveError(e instanceof Error ? e.message : "השמירה נכשלה.");
       setSaving(false);
     }
   }
@@ -321,15 +321,15 @@ export default function PortfolioImportPage() {
           href="/portfolio"
           className="text-sm text-label transition-colors hover:text-ink"
         >
-          ← Edit portfolio
+          → חזרה לעריכת התיק
         </Link>
 
         <h1 className="mt-3 font-serif text-3xl font-medium tracking-[-0.02em] sm:text-4xl">
-          Import holdings
+          ייבוא נכסים
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Paste a CSV from your broker, or just describe your holdings in plain
-          words. Review everything before it&apos;s saved.
+          מדביקים CSV מהברוקר, או פשוט כותבים במילים מה יש בתיק. לפני השמירה
+          תראו הכל ותוכלו לתקן.
         </p>
 
         {stage === "input" && (
@@ -347,7 +347,7 @@ export default function PortfolioImportPage() {
                     mode === m ? "bg-forest text-paper" : "text-muted hover:text-ink"
                   }`}
                 >
-                  {m === "csv" ? "CSV / spreadsheet" : "Describe in words"}
+                  {m === "csv" ? "CSV / גיליון" : "תיאור במילים"}
                 </button>
               ))}
             </div>
@@ -363,7 +363,7 @@ export default function PortfolioImportPage() {
               {mode === "csv" ? (
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <label className="cursor-pointer text-sm text-forest transition-colors hover:text-forest-deep">
-                    Upload a .csv file
+                    העלאת קובץ csv
                     <input
                       type="file"
                       accept=".csv,text/csv"
@@ -376,14 +376,14 @@ export default function PortfolioImportPage() {
                     />
                   </label>
                   <span className="text-xs text-faint">
-                    Columns: symbol, quantity, and optional cost. Headers are
-                    auto-detected.
+                    עמודות: symbol, quantity, ואם רוצים גם cost. שורת הכותרת מזוהה
+                    לבד.
                   </span>
                 </div>
               ) : (
                 <p className="mt-3 text-xs text-faint">
-                  e.g. “10 shares of Apple, half a Bitcoin, 1000 Teva at ₪12”.
-                  We&apos;ll resolve names to tickers — you confirm each one.
+                  למשל “30 יחידות VOO, חצי ביטקוין, 1000 טבע ב-12 ש״ח”. אני אמצא
+                  את הסימולים, ואתם תאשרו כל אחד.
                 </p>
               )}
             </section>
@@ -394,7 +394,7 @@ export default function PortfolioImportPage() {
                 disabled={parsing || !content.trim()}
                 className="min-h-[40px] rounded-[2px] bg-forest px-4 py-2 font-medium text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
               >
-                {parsing ? "Parsing…" : "Preview import"}
+                {parsing ? "קורא…" : "תצוגה מקדימה"}
               </button>
               {parseError && (
                 <span className="text-sm text-terracotta">{parseError}</span>
@@ -408,9 +408,9 @@ export default function PortfolioImportPage() {
             {/* Summary */}
             <div className="rounded-[4px] border border-line bg-inset p-4 text-sm">
               <span className="text-ink">
-                {readyCount} ready
+                {readyCount} מוכנים
                 {needFixCount > 0 && (
-                  <span className="text-ochre"> · {needFixCount} need a fix</span>
+                  <span className="text-ochre"> · {needFixCount} צריכים תיקון</span>
                 )}
               </span>
               {preview?.warnings.map((w, i) => (
@@ -424,14 +424,14 @@ export default function PortfolioImportPage() {
                     onClick={() => setShowErrors((s) => !s)}
                     className="text-xs text-label underline transition-colors hover:text-ink"
                   >
-                    {preview.errors.length} row(s) we couldn’t read{" "}
+                    {preview.errors.length} שורות שלא הצלחתי לקרוא{" "}
                     {showErrors ? "▲" : "▼"}
                   </button>
                   {showErrors && (
                     <ul className="mt-1 space-y-0.5">
                       {preview.errors.map((er, i) => (
                         <li key={i} className="text-xs text-faint">
-                          {er.line != null ? `Line ${er.line}: ` : ""}
+                          {er.line != null ? `שורה ${er.line}: ` : ""}
                           {er.reason}
                           {er.raw ? ` — ${er.raw}` : ""}
                         </li>
@@ -479,7 +479,7 @@ export default function PortfolioImportPage() {
                             onChange={(e) => updateRow(row.id, "quantity", e.target.value)}
                             type="text"
                             inputMode="decimal"
-                            placeholder="Qty (0.5)"
+                            placeholder="כמות (0.5)"
                             className="min-h-[40px] min-w-0 flex-1 rounded-[3px] border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
                           />
                           <input
@@ -489,33 +489,33 @@ export default function PortfolioImportPage() {
                             inputMode="decimal"
                             placeholder={
                               status?.state === "valid"
-                                ? `Buy price (${status.currency === "ILS" ? "₪" : "$"})`
-                                : "Buy price (opt)"
+                                ? `מחיר קנייה (${status.currency === "ILS" ? "₪" : "$"})`
+                                : "מחיר קנייה (לא חובה)"
                             }
                             className="min-h-[40px] min-w-0 flex-1 rounded-[3px] border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
                           />
                         </div>
                         <button
                           onClick={() => removeRow(row.id)}
-                          aria-label={`Remove ${row.symbol || "holding"}`}
+                          aria-label={`הסרת ${row.symbol || "הנכס"}`}
                           className="min-h-[40px] shrink-0 rounded-[2px] px-2 py-2 text-faint transition-colors hover:text-terracotta"
                         >
                           ✕
                         </button>
                       </div>
                       {unresolved && (
-                        <p className="mt-1 pl-1 text-xs text-terracotta">
-                          “{row.inputSymbol}” — enter a ticker (e.g. AAPL).
+                        <p className="mt-1 ps-1 text-xs text-terracotta">
+                          “{row.inputSymbol}”: צריך לכתוב סימול (למשל VOO).
                         </p>
                       )}
                       {!unresolved && meta.duplicate && (
-                        <p className="mt-1 pl-1 text-xs text-faint">
-                          Already listed above — edit the first row instead.
+                        <p className="mt-1 ps-1 text-xs text-faint">
+                          כבר מופיע למעלה. עדיף לערוך את השורה הראשונה.
                         </p>
                       )}
                       {!unresolved && !meta.duplicate && meta.needsQty && (
-                        <p className="mt-1 pl-1 text-xs text-ochre">
-                          Enter a quantity for this holding.
+                        <p className="mt-1 ps-1 text-xs text-ochre">
+                          צריך כמות לנכס הזה.
                         </p>
                       )}
                       {!unresolved && !meta.duplicate && !meta.needsQty && (
@@ -538,14 +538,14 @@ export default function PortfolioImportPage() {
                       mergeMode === m ? "bg-forest text-paper" : "text-muted hover:text-ink"
                     }`}
                   >
-                    {m === "merge" ? "Add to my portfolio" : "Replace everything"}
+                    {m === "merge" ? "הוספה לתיק הקיים" : "החלפת הכל"}
                   </button>
                 ))}
               </div>
               <p className="text-xs text-faint">
                 {mergeMode === "merge"
-                  ? "Imported holdings are added to what you already have (matching symbols are updated)."
-                  : "Your current holdings are replaced entirely by this import."}
+                  ? "הנכסים מהקובץ מתווספים למה שכבר יש (סימול שכבר קיים מתעדכן)."
+                  : "התיק הנוכחי מוחלף כולו במה שבקובץ."}
               </p>
             </section>
 
@@ -557,10 +557,10 @@ export default function PortfolioImportPage() {
                 className="min-h-[40px] rounded-[2px] bg-forest px-4 py-2 font-medium text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
               >
                 {saving
-                  ? "Saving…"
+                  ? "שומר…"
                   : mergeMode === "merge"
-                    ? "Add to portfolio"
-                    : "Replace portfolio"}
+                    ? "הוספה לתיק"
+                    : "החלפת התיק"}
               </button>
               <button
                 onClick={() => {
@@ -569,16 +569,16 @@ export default function PortfolioImportPage() {
                 }}
                 className="text-sm text-label transition-colors hover:text-ink"
               >
-                ← Back
+                → חזרה
               </button>
               {hasInvalidTicker && !saveError && (
                 <span className="text-sm text-terracotta">
-                  Fix the invalid ticker(s) before saving.
+                  צריך לתקן את הסימולים השגויים לפני השמירה.
                 </span>
               )}
               {hasDuplicate && !hasInvalidTicker && !saveError && (
                 <span className="text-sm text-terracotta">
-                  Remove or merge the duplicate holding(s) before saving.
+                  צריך להסיר או לאחד שורות כפולות לפני השמירה.
                 </span>
               )}
               {saveError && <span className="text-sm text-terracotta">{saveError}</span>}

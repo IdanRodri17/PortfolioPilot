@@ -54,7 +54,7 @@ function LoginForm() {
       });
 
       if (result?.error) {
-        setError("Invalid email or password.");
+        setError("האימייל או הסיסמה לא נכונים.");
         return;
       }
 
@@ -62,7 +62,7 @@ function LoginForm() {
       router.push(callbackUrl);
       router.refresh(); // re-fetch server state now that a session exists
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError("משהו השתבש. כדאי לנסות שוב.");
     } finally {
       setSubmitting(false);
     }
@@ -81,7 +81,7 @@ function LoginForm() {
           <h1 className="font-serif text-2xl font-medium tracking-[-0.02em]">
             Portfolio<span className="text-forest">Pilot</span>
           </h1>
-          <p className="mt-1 text-sm text-faint">Sign in to your account</p>
+          <p className="mt-1 text-sm text-faint">כניסה לחשבון</p>
         </div>
 
         <div className="space-y-4 rounded-[4px] border border-line bg-card p-6">
@@ -90,7 +90,7 @@ function LoginForm() {
               htmlFor="email"
               className="block text-xs text-label mb-1.5"
             >
-              Email
+              אימייל
             </label>
             <input
               id="email"
@@ -109,7 +109,7 @@ function LoginForm() {
               htmlFor="password"
               className="block text-xs text-label mb-1.5"
             >
-              Password
+              סיסמה
             </label>
             <input
               id="password"
@@ -134,7 +134,7 @@ function LoginForm() {
             disabled={submitting || !email || !password}
             className="w-full min-h-[40px] rounded-[2px] bg-forest px-4 py-2 font-medium text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
           >
-            {submitting ? "Signing in…" : "Sign in"}
+            {submitting ? "נכנס…" : "כניסה"}
           </button>
         </div>
       </div>

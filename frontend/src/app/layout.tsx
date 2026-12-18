@@ -24,7 +24,7 @@ const jetbrains = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "PortfolioPilot",
-  description: "AI wealth manager",
+  description: "הכסף של הבית במקום אחד",
 };
 
 export default function RootLayout({
@@ -34,7 +34,8 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="he"
+      dir="rtl"
       className={`${spectral.variable} ${hanken.variable} ${jetbrains.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
