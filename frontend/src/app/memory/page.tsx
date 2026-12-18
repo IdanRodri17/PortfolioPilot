@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { getMemories, deleteMemories } from "@/lib/api";
 import type { Memory } from "@/lib/types";
 
 import { useUserId } from "@/lib/useUserId";
+import { AppNav } from "@/components/AppNav";
 type LoadState = "loading" | "ready" | "error";
 
 export default function MemoryPage() {
@@ -39,9 +39,7 @@ export default function MemoryPage() {
   return (
     <main className="min-h-screen bg-backdrop text-ink">
       <div className="mx-auto max-w-2xl px-6 py-10">
-        <Link href="/" className="text-sm text-label transition-colors hover:text-ink">
-          ← Dashboard
-        </Link>
+        <AppNav />
         <div className="mt-3 flex flex-col items-start justify-between gap-4 sm:flex-row">
           <div>
             <h1 className="font-serif text-3xl font-medium tracking-[-0.02em] sm:text-4xl">What PortfolioPilot remembers</h1>

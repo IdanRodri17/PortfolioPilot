@@ -14,10 +14,10 @@ It started as the CyberPro AI Developer Bootcamp capstone (a multi-agent stock-a
 
 | Area | Where | What |
 |---|---|---|
-| Household money | `/finance` | Pensions, hishtalmut, gemel, managers' insurance and insurance policies imported from the pension clearing house and Har HaBituach files; one total for the household (available today vs locked); fee and coverage flags; tax reminders; savings goals |
-| Portfolio | `/portfolio`, `/portfolio/import` | Holdings in USD, TASE (₪) and crypto, buy price and date, CSV / free-text import, "tax if you sold today" estimate |
+| Household money | `/` → `/finance` (home) | Pensions, hishtalmut, gemel, managers' insurance and insurance policies imported from the pension clearing house and Har HaBituach files; one total for the household (available today vs locked); fee and coverage flags; tax reminders; savings goals |
+| Portfolio | `/portfolio`, `/portfolio/import` | Holdings in USD, TASE (₪) and crypto, buy price and date, CSV / free-text import, "tax if you sold today" estimate, watchlist |
 | Digests | Settings → What to send | Daily pulse (Tue–Sat), weekly brief, monthly summary on the 1st; Hebrew or English; Telegram and/or email |
-| AI report | `/` (dashboard), `/history`, `/memory` | The original LangGraph report: parallel news/risk/concentration agents, guardrail loop, human-approved long-term memory, report chat, shareable `/r/{id}` link |
+| AI report | `/invest`, `/history`, `/memory` | The original LangGraph report: parallel news/risk/concentration agents, guardrail loop, human-approved long-term memory, report chat, shareable `/r/{id}` link |
 
 ## Architecture
 
@@ -369,12 +369,12 @@ in `backend/.env`. `FUND_RETURNS_ENABLED=false` turns the feature off.
 
 ## API reference
 
-All routes except `/api/health`, `/api/auth/verify`, `/api/fx/usd-ils`, `/api/trending`, `/api/ticker/validate` and a shared `/api/reports/{id}` need the bearer token minted by the frontend, and `{user_id}` must be the caller.
+All routes except `/api/health`, `/api/auth/verify`, `/api/fx/usd-ils`, `/api/ticker/validate` and a shared `/api/reports/{id}` need the bearer token minted by the frontend, and `{user_id}` must be the caller.
 
 | Area | Routes |
 |---|---|
 | Auth | `POST /api/auth/verify` |
-| Portfolio | `POST /api/portfolio` · `GET /api/portfolio/{user_id}` · `POST /api/portfolio/parse` · `GET /api/portfolio/{user_id}/tax-estimate` · `GET`/`PUT /api/watchlist/{user_id}` · `GET /api/ticker/validate` · `GET /api/fx/usd-ils` · `GET /api/trending` |
+| Portfolio | `POST /api/portfolio` · `GET /api/portfolio/{user_id}` · `POST /api/portfolio/parse` · `GET /api/portfolio/{user_id}/tax-estimate` · `GET`/`PUT /api/watchlist/{user_id}` · `GET /api/ticker/validate` · `GET /api/fx/usd-ils` |
 | Household finance | `/api/finance/…`: `household`, `networth`, `goals`, `members` (+ `invite`, `join`, `leave`), `import/preview`, `import/commit`, `accounts`, `policies`, `members/{id}/tax/{year}`, `template/{kind}`, `reminders/send-now`, `accounts/{id}/fund`, `returns/refresh`, `funds/search` |
 | AI report | `GET /api/generate-report` (SSE) · `POST /api/resume-graph` (SSE) · `GET /api/reports/history/{user_id}` · `GET /api/reports/series/{user_id}` · `GET /api/reports/{id}` · `POST /api/reports/{id}/share` · `POST /api/reports/{id}/ask` (stream) · `GET`/`DELETE /api/memories/{user_id}` |
 | Delivery | `GET`/`PUT /api/delivery-preferences/{user_id}` · `PUT /api/users/{user_id}/language` · `POST /api/telegram/link-code/{user_id}` · `POST /api/telegram/connect/{user_id}` · `GET /api/alerts/preview/{user_id}` · `GET /api/digest/preview/{user_id}` · `GET /api/digests/{kind}/preview/{user_id}` · `POST /api/digests/{kind}/send/{user_id}` · `POST /api/deliveries/run-now/{user_id}` · `POST /api/run-due-deliveries` (needs `X-Cron-Secret`) |

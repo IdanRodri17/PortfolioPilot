@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import {
   LineChart,
   Line,
@@ -21,6 +20,7 @@ import type {
 import { FinalReportView } from "@/components/FinalReportView";
 
 import { useUserId } from "@/lib/useUserId";
+import { AppNav } from "@/components/AppNav";
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const pct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
@@ -246,9 +246,7 @@ export default function HistoryPage() {
     <main className="min-h-screen bg-backdrop text-ink">
       <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="no-print">
-          <Link href="/" className="text-sm text-label transition-colors hover:text-muted">
-            ← Dashboard
-          </Link>
+          <AppNav />
           <h1 className="mt-3 font-serif text-3xl font-medium tracking-[-0.02em] sm:text-4xl">Report history</h1>
           <p className="mt-1 text-sm text-muted">Past analyses, newest first. Click one to view it.</p>
         </div>
@@ -262,7 +260,7 @@ export default function HistoryPage() {
         )}
         {load === "ready" && reports.length === 0 && (
           <p className="mt-8 rounded-[4px] border border-dashed border-line px-4 py-10 text-center text-sm text-faint">
-            No reports yet. Generate one from the dashboard.
+            No reports yet. Generate one from the Investments page.
           </p>
         )}
 

@@ -27,6 +27,8 @@ import { formatMoney } from "@/lib/money";
 import type { RiskProfile, TaxEstimate } from "@/lib/types";
 
 import { useUserId } from "@/lib/useUserId";
+import { AppNav } from "@/components/AppNav";
+import { WatchlistCard } from "@/components/WatchlistCard";
 const RISK_PROFILES: RiskProfile[] = ["conservative", "balanced", "aggressive"];
 
 interface Row {
@@ -270,12 +272,7 @@ export default function PortfolioEditorPage() {
   return (
     <main className="min-h-screen bg-backdrop text-ink">
       <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-        <Link
-          href="/"
-          className="text-sm text-label transition-colors hover:text-ink"
-        >
-          ← Dashboard
-        </Link>
+        <AppNav />
 
         <h1 className="mt-3 font-serif text-3xl font-medium tracking-[-0.02em] sm:text-4xl">
           Edit portfolio
@@ -430,6 +427,9 @@ export default function PortfolioEditorPage() {
             </section>
 
             <TaxEstimateCard userId={userId} />
+
+            {/* Watchlist: tickers you follow but don't own (V25; moved here in V41) */}
+            <WatchlistCard userId={userId} canEdit />
           </div>
         )}
       </div>

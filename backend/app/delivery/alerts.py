@@ -38,9 +38,11 @@ from app.db.models import DeliveryPreference, User
 from app.delivery.renderers import render_alert_email, render_alert_telegram
 from app.tools.email_sender import send_email
 from app.tools.stock_data import (
+    FUND_SECTOR,
     StockDataError,
     fetch_crypto_data,
     fetch_stock_data,
+    get_sector,
     is_crypto,
 )
 from app.tools.telegram_sender import send_telegram_message
@@ -83,6 +85,7 @@ def _evaluate_rules(
     price_move_pct: float | None,
     portfolio_move_pct: float | None,
     concentration_pct: float | None,
+    funds: frozenset[str] | set[str] = frozenset(),
 ) -> list[dict]:
     """Return the list of triggered alerts as [{"key", "message"}].
 
@@ -139,9 +142,12 @@ def _evaluate_rules(
                 }
             )
 
-    # 3. Single-holding concentration (reuses the V11 weight idea).
+    # 3. Single-holding concentration (reuses the V11 weight idea). Funds are
+    #    baskets of many companies, so they never trip it (V41).
     if concentration_pct and total > 0:
         for sym in sorted(values):
+            if sym in funds:
+                continue
             pct = values[sym] / total * 100
             if pct >= concentration_pct:
                 alerts.append(
@@ -217,8 +223,13 @@ async def evaluate_for_user(user_id: str, *, dry_run: bool = False) -> dict:
 
     # 2. Fetch prices off the event loop, then evaluate the (pure) rules.
     market = await asyncio.to_thread(_fetch_market, ctx["holdings"])
+    funds: set[str] = set()
+    if thresholds["concentration_pct"]:
+        funds = await asyncio.to_thread(
+            lambda: {s for s in market if get_sector(s) == FUND_SECTOR}
+        )
     triggered = _evaluate_rules(
-        holdings=ctx["holdings"], market=market, **thresholds
+        holdings=ctx["holdings"], market=market, funds=funds, **thresholds
     )
 
     if dry_run:
