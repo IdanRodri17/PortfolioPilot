@@ -258,6 +258,21 @@ salary month is checked only two months later, since the employer has until
 the 15th of the next month and the fund needs time to record it. The Excel
 export has no per-month rows, so this needs the XML. Route: `GET /api/finance/deposits`.
 
+**Fees beside returns (V44).** For every account with a fund number, the app
+reads the fund's newest month from Gemel-Net / Pension-Net / Bituach-Net
+(data.gov.il) and every fund in the same group that month
+(`FUND_CLASSIFICATION`, `SPECIALIZATION`, `SUB_SPECIALIZATION`): average fees
+(`AVG_ANNUAL_MANAGEMENT_FEE`, `AVG_DEPOSIT_FEE`) and trailing yearly returns
+(`AVG_ANNUAL_YIELD_TRAILING_3YRS` / `_5YRS`). The "דמי ניהול ותשואה מול קופות
+דומות" card sets the account's own fees (the fund's average when the file has
+none) beside the group's median, and the 5-year return after fees beside the
+median and the rank. It flags fees clearly above the median (with the yearly
+₪ cost of the gap) and a return after fees a point a year under the median in
+the bottom third. It never names another fund. Refetched about monthly
+(`fund_fees` job) or with "רענון נתונים". Check the source from your machine:
+`docker compose exec backend python -m app.finance.fund_fees check gemel <fund number>`.
+Routes: `GET /api/finance/fees`, `POST /api/finance/fees/refresh`.
+
 ### Known limits
 
 The real column headers of both exports and the clearing house XML tags were

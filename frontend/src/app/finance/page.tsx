@@ -24,6 +24,7 @@ import { TaxBenefits } from "./_tax/TaxBenefits"; // V40
 import InsuranceCheckCard from "@/components/InsuranceCheckCard";
 import MoneyNudges from "@/components/finance/MoneyNudges"; // V42
 import DepositCheck from "@/components/finance/DepositCheck"; // V43
+import FundFees from "@/components/finance/FundFees"; // V44
 import {
   addAccount,
   addGoal,
@@ -207,6 +208,7 @@ export default function FinancePage() {
               onDelete={(id) => run(() => deletePolicy(id), "הפוליסה נמחקה")}
             />
             <DepositCheck reloadKey={h} />
+            <FundFees reloadKey={h} />
             <InsuranceCheckCard reloadKey={h} />
             <ImportPanel members={h.members} run={run} />
             <ManualAccount members={h.members} run={run} />
