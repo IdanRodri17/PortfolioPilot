@@ -54,6 +54,7 @@ def collect_reminders(db, owner: str, h: dict, today) -> list[dict]:
     reminders += _calendar_reminders(db, owner, h, today)  # V42
     reminders += _deposit_reminders(db, owner, h, today)  # V43
     reminders += _fee_reminders(db, owner, h, today)  # V44
+    reminders += _job_refund_reminders(db, owner, h, today)  # V45
     return reminders
 
 
@@ -190,6 +191,18 @@ def _fee_reminders(db, owner: str, h: dict, today) -> list[dict]:
     except Exception:  # noqa: BLE001 — the other reminders still go out
         db.rollback()
         logger.exception("fee reminders failed for %s", owner)
+        return []
+
+
+def _job_refund_reminders(db, owner: str, h: dict, today) -> list[dict]:
+    """V45: National Insurance refund / coordination with two employers or more."""
+    from app.finance import job_refund_store
+
+    try:
+        return job_refund_store.job_refund_reminders(db, h, today)
+    except Exception:  # noqa: BLE001 — the other reminders still go out
+        db.rollback()
+        logger.exception("job refund reminders failed for %s", owner)
         return []
 
 
