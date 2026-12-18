@@ -1,54 +1,170 @@
 @import "tailwindcss";
 
-/* ─── Editorial theme (Direction A) ───────────────────────────────────────────
-   Warm-paper, light theme. Replaces the former dark slate/emerald set. The
-   palette is exposed through @theme so components use semantic utilities —
-   bg-paper, bg-card, text-ink, text-muted, text-forest, border-line, etc. —
-   instead of hard-coded hexes. */
+/* ─── Theme C "in between" (V50) ──────────────────────────────────────────────
+   Light, readable lists with one strong teal surface (the money card), colour
+   dots per kind of saving, soft-shadow cards and a bottom tab bar on phones.
+   Components keep using the semantic utilities (bg-card, text-ink, text-forest,
+   border-line …); only the values changed, so every screen picks it up.
+   Dark mode follows the phone's setting (prefers-color-scheme). */
 
 :root {
-  --background: #f0ebe0;
-  --foreground: #2a2622;
+  --background: #f3f5f4;
+  --foreground: #18262a;
+
+  --c-backdrop: #f3f5f4;
+  --c-paper: #f8faf9;
+  --c-card: #ffffff;
+  --c-inset: #f0f3f2;
+  --c-chip: #e6ebe9;
+  --c-line: #e4e9e7;
+  --c-line-strong: #dce2e0;
+  --c-field: #cbd3d0;
+  --c-ink: #18262a;
+  --c-ink-soft: #24353a;
+  --c-muted: #566664;
+  --c-label: #566664;
+  --c-faint: #5f6e6b;
+
+  --c-forest: #0f6e64;
+  --c-forest-soft: #139c8d;
+  --c-forest-deep: #0b5f57;
+  --c-terracotta: #b4441c;
+  --c-ochre: #9a5800;
+  --c-wash-pos: #ddf2ec;
+  --c-wash-neg: #fdebdd;
+  --c-pos-line: #b5ddd3;
+  --c-neg-line: #f3c9ae;
+  --c-on-accent: #ffffff;
+  --c-hero: #0f6e64;
+  --c-hero-ink: #ffffff;
+  --c-hero-soft: #cdebe5;
+
+  /* one colour per kind of saving: dots, bars, avatars */
+  --c-kind-pension: #6c5ce0;
+  --c-kind-hishtalmut: #139c8d;
+  --c-kind-invest: #e07b3a;
+  --c-kind-gemel: #3a7bd5;
+  --c-kind-insurance: #c2557a;
+  --c-violet-wash: #ece9fc;
+  --c-violet-ink: #4e3fc0;
+
+  --shadow-card-v: 0 1px 2px rgba(24, 38, 42, 0.06), 0 4px 14px rgba(24, 38, 42, 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0e1514;
+    --foreground: #e6eeec;
+
+    --c-backdrop: #0e1514;
+    --c-paper: #121b1a;
+    --c-card: #17211f;
+    --c-inset: #1d2826;
+    --c-chip: #243230;
+    --c-line: #2a3735;
+    --c-line-strong: #33423f;
+    --c-field: #3f4f4c;
+    --c-ink: #e6eeec;
+    --c-ink-soft: #d3dedb;
+    --c-muted: #9fb0ac;
+    --c-label: #9fb0ac;
+    --c-faint: #8c9c98;
+
+    --c-forest: #3cc0ae;
+    --c-forest-soft: #2fa595;
+    --c-forest-deep: #7fd9cb;
+    --c-terracotta: #f08a5d;
+    --c-ochre: #e0a63a;
+    --c-wash-pos: #15302b;
+    --c-wash-neg: #3a2219;
+    --c-pos-line: #1f4a42;
+    --c-neg-line: #5a3323;
+    --c-on-accent: #0e1514;
+    --c-hero: #12574f;
+    --c-hero-ink: #ffffff;
+    --c-hero-soft: #b9e3db;
+
+    --c-violet-wash: #26224a;
+    --c-violet-ink: #b4abff;
+
+    --shadow-card-v: 0 0 0 1px rgba(255, 255, 255, 0.04);
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-hanken);
-  --font-serif: var(--font-spectral);
-  --font-mono: var(--font-jetbrains);
+  --font-sans: var(--font-heebo);
+  --font-serif: var(--font-rubik);
+  --font-mono: var(--font-rubik);
 
   /* Surfaces & ink */
-  --color-backdrop: #f0ebe0;
-  --color-paper: #fbf8f2;
-  --color-card: #fffdf8;
-  --color-inset: #f6f1e7;
-  --color-chip: #f0eadd;
-  --color-line: #ece5d8;
-  --color-line-strong: #e6dfd0;
-  --color-field: #dcd3c2;
-  --color-ink: #2a2622;
-  --color-ink-soft: #3a352e;
-  --color-muted: #6b6357;
-  --color-label: #8a8175;
-  --color-faint: #a89e8e;
+  --color-backdrop: var(--c-backdrop);
+  --color-paper: var(--c-paper);
+  --color-card: var(--c-card);
+  --color-inset: var(--c-inset);
+  --color-chip: var(--c-chip);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-field: var(--c-field);
+  --color-ink: var(--c-ink);
+  --color-ink-soft: var(--c-ink-soft);
+  --color-muted: var(--c-muted);
+  --color-label: var(--c-label);
+  --color-faint: var(--c-faint);
 
   /* Semantic accents */
-  --color-forest: #2f5d45;
-  --color-forest-soft: #4a7a5c;
-  --color-forest-deep: #26492f;
-  --color-terracotta: #a23b2d;
-  --color-ochre: #b07d2b;
-  --color-wash-pos: #eaf1ec;
-  --color-wash-neg: #fbeeea;
-  --color-pos-line: #c7d6cc;
-  --color-neg-line: #e5c3bb;
+  --color-forest: var(--c-forest);
+  --color-forest-soft: var(--c-forest-soft);
+  --color-forest-deep: var(--c-forest-deep);
+  --color-terracotta: var(--c-terracotta);
+  --color-ochre: var(--c-ochre);
+  --color-wash-pos: var(--c-wash-pos);
+  --color-wash-neg: var(--c-wash-neg);
+  --color-pos-line: var(--c-pos-line);
+  --color-neg-line: var(--c-neg-line);
+  --color-on-accent: var(--c-on-accent);
+  --color-hero: var(--c-hero);
+  --color-hero-ink: var(--c-hero-ink);
+  --color-hero-soft: var(--c-hero-soft);
+  --color-kind-pension: var(--c-kind-pension);
+  --color-kind-hishtalmut: var(--c-kind-hishtalmut);
+  --color-kind-invest: var(--c-kind-invest);
+  --color-kind-gemel: var(--c-kind-gemel);
+  --color-kind-insurance: var(--c-kind-insurance);
+  --color-violet-wash: var(--c-violet-wash);
+  --color-violet-ink: var(--c-violet-ink);
+
+  --shadow-card: var(--shadow-card-v);
+}
+
+html {
+  color-scheme: light dark;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Rubik stands in for the old mono face (tickers, figures): keep digits aligned. */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native checkboxes and radios in the accent colour, in both themes. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--c-forest);
+}
+
+/* Room for the phone's bottom tab bar (AppNav), above the home indicator. */
+@media (max-width: 767px) {
+  body:has(.pp-tabbar) {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
 }
 
 /* Save-as-PDF (V15b): the app is light now, so print mirrors the screen. Hide
@@ -66,6 +182,7 @@ body {
   html,
   body {
     background: #ffffff !important;
+    color: #18262a !important;
   }
 
   * {

@@ -22,7 +22,7 @@ export function DecemberChecklist({ m, data, run }: { m: MemberTax; data: TaxRes
       </p>
       <ul className="space-y-2">
         {d.items.map((it) => (
-          <li key={it.code} className="rounded-[3px] border border-line p-3">
+          <li key={it.code} className="rounded-xl border border-line p-3">
             <div className="flex flex-wrap items-center gap-x-3 text-sm">
               <b>{it.title_he}</b>
               {it.room_ils != null && <span>אפשר עוד {nis(it.room_ils)}</span>}

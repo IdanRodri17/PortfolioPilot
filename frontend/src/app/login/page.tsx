@@ -84,7 +84,7 @@ function LoginForm() {
           <p className="mt-1 text-sm text-faint">כניסה לחשבון</p>
         </div>
 
-        <div className="space-y-4 rounded-[4px] border border-line bg-card p-6">
+        <div className="space-y-4 rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-6">
           <div>
             <label
               htmlFor="email"
@@ -99,7 +99,7 @@ function LoginForm() {
               onChange={(e) => setEmail(e.target.value)}
               onKeyDown={onKeyDown}
               autoComplete="email"
-              className="w-full min-h-[40px] rounded-[3px] border border-field bg-card px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
+              className="w-full min-h-[40px] rounded-xl border border-field bg-card px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
               placeholder="you@example.com"
             />
           </div>
@@ -118,13 +118,13 @@ function LoginForm() {
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={onKeyDown}
               autoComplete="current-password"
-              className="w-full min-h-[40px] rounded-[3px] border border-field bg-card px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
+              className="w-full min-h-[40px] rounded-xl border border-field bg-card px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
               placeholder="••••••••"
             />
           </div>
 
           {error && (
-            <p className="rounded-[3px] bg-wash-neg px-3 py-2 text-sm text-terracotta">
+            <p className="rounded-xl bg-wash-neg px-3 py-2 text-sm text-terracotta">
               {error}
             </p>
           )}
@@ -132,7 +132,7 @@ function LoginForm() {
           <button
             onClick={handleSubmit}
             disabled={submitting || !email || !password}
-            className="w-full min-h-[40px] rounded-[2px] bg-forest px-4 py-2 font-medium text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
+            className="w-full min-h-[40px] rounded-lg bg-forest px-4 py-2 font-medium text-on-accent transition-colors hover:bg-forest-deep disabled:opacity-50"
           >
             {submitting ? "נכנס…" : "כניסה"}
           </button>

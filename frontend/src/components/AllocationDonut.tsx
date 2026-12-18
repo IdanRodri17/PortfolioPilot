@@ -19,14 +19,14 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import type { AssetAllocation } from "@/lib/types";
 import { displayMoney, type BaseCurrency } from "@/lib/money";
 
-// Largest holdings get the deepest forest; the tail fades to a soft sage so the
+// Largest holdings get the deepest teal; the tail fades to a pale mint so the
 // chart reads as "your concentration" rather than a categorical rainbow.
 const PALETTE = [
-  "#2F5D45",
-  "#4A7A5C",
-  "#6E9A7E",
-  "#9DBCA6",
-  "#C9D8CC",
+  "#0F6E64",
+  "#139C8D",
+  "#4FB8A9",
+  "#8FD3C7",
+  "#C5E8E1",
 ];
 
 interface DonutTooltipProps {
@@ -48,7 +48,7 @@ export function AllocationDonut({
     const slice = props.active ? props.payload?.[0]?.payload : undefined;
     if (!slice) return null;
     return (
-      <div className="rounded-[4px] border border-line bg-card px-3 py-2 text-xs text-ink shadow-lg">
+      <div className="rounded-3xl bg-card shadow-card ring-1 ring-line/60 px-3 py-2 text-xs text-ink shadow-lg">
         <span className="font-mono text-ink">{slice.asset}</span>{" "}
         <span className="text-muted">
           {displayMoney(slice.value_usd, base, ilsPerUsd)} · {slice.pct}%
@@ -59,7 +59,7 @@ export function AllocationDonut({
 
   if (composition.length === 0) {
     return (
-      <p className="rounded-[4px] border border-line bg-inset px-3 py-2 text-sm text-muted">
+      <p className="rounded-2xl border border-line bg-inset px-3 py-2 text-sm text-muted">
         עוד אין נכסים עם מחיר להצגה.
       </p>
     );
@@ -112,7 +112,7 @@ export function AllocationDonut({
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+          <span className="font-serif text-base font-semibold text-ink">
             סה״כ
           </span>
           <span className="font-serif text-base font-medium tracking-[-0.02em] text-ink">

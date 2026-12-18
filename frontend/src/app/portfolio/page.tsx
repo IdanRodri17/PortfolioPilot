@@ -296,7 +296,7 @@ export default function PortfolioEditorPage() {
               <h2 className="mb-3 font-serif text-lg font-medium text-ink">
                 רמת סיכון
               </h2>
-              <div className="inline-flex flex-wrap rounded-[4px] border border-line p-1">
+              <div className="inline-flex flex-wrap rounded-2xl border border-line p-1">
                 {RISK_PROFILES.map((p) => (
                   <button
                     key={p}
@@ -304,9 +304,9 @@ export default function PortfolioEditorPage() {
                       setRiskProfile(p);
                       touched();
                     }}
-                    className={`min-h-[40px] rounded-[2px] px-3 py-1.5 text-sm transition-colors ${
+                    className={`min-h-[40px] rounded-lg px-3 py-1.5 text-sm transition-colors ${
                       riskProfile === p
-                        ? "bg-forest text-paper"
+                        ? "bg-forest text-on-accent"
                         : "text-muted hover:text-ink"
                     }`}
                   >
@@ -341,7 +341,7 @@ export default function PortfolioEditorPage() {
                               updateRow(row.id, "symbol", e.target.value.toUpperCase())
                             }
                             placeholder="AAPL"
-                            className={`min-h-[40px] w-full rounded-[3px] border bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:outline-none sm:w-28 ${
+                            className={`min-h-[40px] w-full rounded-xl border bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:outline-none sm:w-28 ${
                               invalid
                                 ? "border-neg-line focus:border-terracotta"
                                 : "border-field focus:border-forest"
@@ -353,7 +353,7 @@ export default function PortfolioEditorPage() {
                             type="text"
                             inputMode="decimal"
                             placeholder="כמות (0.5)"
-                            className="min-h-[40px] min-w-0 flex-1 rounded-[3px] border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
+                            className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
                           />
                           <input
                             value={row.buyPrice}
@@ -365,7 +365,7 @@ export default function PortfolioEditorPage() {
                                 ? `מחיר קנייה (${status.currency === "ILS" ? "₪" : "$"})`
                                 : "מחיר קנייה (לא חובה)"
                             }
-                            className="min-h-[40px] min-w-0 flex-1 rounded-[3px] border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
+                            className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-field bg-card px-3 py-2 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none"
                           />
                           <input
                             value={row.buyDate}
@@ -373,13 +373,13 @@ export default function PortfolioEditorPage() {
                             type="date"
                             aria-label={`תאריך קנייה של ${row.symbol || "הנכס"}`}
                             title="תאריך קנייה (לא חובה)"
-                            className="min-h-[40px] w-full rounded-[3px] border border-field bg-card px-2 py-2 font-mono text-sm text-ink focus:border-forest focus:outline-none sm:w-36"
+                            className="min-h-[40px] w-full rounded-xl border border-field bg-card px-2 py-2 font-mono text-sm text-ink focus:border-forest focus:outline-none sm:w-36"
                           />
                         </div>
                         <button
                           onClick={() => removeRow(row.id)}
                           aria-label={`הסרת ${row.symbol || "הנכס"}`}
-                          className="min-h-[40px] shrink-0 rounded-[2px] px-2 py-2 text-faint transition-colors hover:text-terracotta"
+                          className="min-h-[40px] shrink-0 rounded-lg px-2 py-2 text-faint transition-colors hover:text-terracotta"
                         >
                           ✕
                         </button>
@@ -398,7 +398,7 @@ export default function PortfolioEditorPage() {
                 </button>
                 <Link
                   href="/portfolio/import"
-                  className="rounded-[2px] border border-field bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest hover:text-forest"
+                  className="rounded-lg border border-field bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest hover:text-forest"
                 >
                   ייבוא מקובץ
                 </Link>
@@ -410,7 +410,7 @@ export default function PortfolioEditorPage() {
               <button
                 onClick={handleSave}
                 disabled={save.status === "saving" || hasInvalidTicker}
-                className="min-h-[40px] rounded-[2px] bg-forest px-4 py-2 font-medium text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
+                className="min-h-[40px] rounded-lg bg-forest px-4 py-2 font-medium text-on-accent transition-colors hover:bg-forest-deep disabled:opacity-50"
               >
                 {save.status === "saving" ? "שומר…" : "שמירת התיק"}
               </button>
@@ -462,7 +462,7 @@ function TaxEstimateCard({ userId }: { userId: string | null }) {
   }
 
   return (
-    <section className="rounded-[4px] border border-line bg-card p-5">
+    <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
       <h2 className="mb-1 font-serif text-lg font-medium text-ink">כמה מס אם מוכרים היום</h2>
       <p className="mb-3 text-xs text-faint">
         מס רווחי הון (25%) על התיק השמור לפי מחירים עדכניים, עם קיזוז רווחים והפסדים.
@@ -471,7 +471,7 @@ function TaxEstimateCard({ userId }: { userId: string | null }) {
       <button
         onClick={run}
         disabled={busy || !userId}
-        className="rounded-[2px] border border-field bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
+        className="rounded-lg border border-field bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
       >
         {busy ? "מחשב…" : est ? "לחשב שוב" : "לחשב את המס"}
       </button>

@@ -12,7 +12,7 @@ export function TaxProfileForm({ m, run }: { m: MemberTax; run: Run }) {
     setP({ ...p, children: p.children.map((c, k) => (k === i ? { ...c, ...patch } : c)) });
 
   return (
-    <div className="rounded-[3px] border border-line p-4">
+    <div className="rounded-xl border border-line p-4">
       <div className="mb-3 text-sm font-medium">פרופיל מס של {m.display_name}</div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Field label="שנת סיום תואר ראשון">

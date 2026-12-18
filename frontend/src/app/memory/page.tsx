@@ -49,7 +49,7 @@ export default function MemoryPage() {
             <button
               onClick={handleWipe}
               disabled={wiping}
-              className="min-h-[40px] flex-shrink-0 rounded-[2px] border border-terracotta/40 bg-wash-neg px-3 py-2 text-sm font-medium text-terracotta transition-colors hover:bg-terracotta hover:text-paper disabled:opacity-50"
+              className="min-h-[40px] flex-shrink-0 rounded-lg border border-terracotta/40 bg-wash-neg px-3 py-2 text-sm font-medium text-terracotta transition-colors hover:bg-terracotta hover:text-on-accent disabled:opacity-50"
             >
               {wiping ? "מוחק…" : "למחוק הכל"}
             </button>
@@ -59,14 +59,14 @@ export default function MemoryPage() {
         {load === "loading" && <p className="mt-8 text-sm text-faint">טוען…</p>}
         {load === "error" && <p className="mt-8 text-sm text-terracotta">לא הצלחתי לטעון את הזיכרון.</p>}
         {load === "ready" && memories.length === 0 && (
-          <p className="mt-8 rounded-[4px] border border-dashed border-line px-4 py-10 text-center text-sm text-faint">
+          <p className="mt-8 rounded-2xl border border-dashed border-line px-4 py-10 text-center text-sm text-faint">
             עוד אין כלום. אחרי כמה דוחות יופיעו כאן דברים שלמדתי.
           </p>
         )}
         {load === "ready" && memories.length > 0 && (
           <ul className="mt-8 space-y-3">
             {memories.map((m) => (
-              <li key={m.key} className="rounded-[4px] border border-line bg-card p-4">
+              <li key={m.key} className="rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-4">
                 <div className="flex items-start gap-3">
                   <span className="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full bg-forest" />
                   <div>

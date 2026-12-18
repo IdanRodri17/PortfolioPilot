@@ -19,11 +19,11 @@ import {
   type ShabanTier,
 } from "@/lib/insuranceCheckApi";
 
-const SECTION = "rounded-[4px] border border-line bg-card p-5";
-const H2 = "mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint";
+const SECTION = "rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60";
+const H2 = "mb-3 font-serif text-base font-semibold text-ink";
 const BTN =
-  "rounded-[3px] border border-line bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest disabled:opacity-50";
-const INPUT = "rounded-[3px] border border-line bg-inset px-2 py-1 text-sm text-ink";
+  "rounded-xl border border-line bg-inset min-h-10 px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-forest disabled:opacity-50";
+const INPUT = "rounded-xl border border-line bg-inset min-h-10 px-3 py-2 text-base sm:text-sm text-ink";
 
 const nis = (n: number | null | undefined) =>
   n == null ? "—" : `₪${Math.round(n).toLocaleString("he-IL")}`;
@@ -89,7 +89,7 @@ export default function InsuranceCheckCard({ reloadKey }: { reloadKey: unknown }
         </p>
       )}
       {needNames.length > 0 && (
-        <p className="mt-3 rounded-[3px] bg-inset px-3 py-2 text-sm text-ink">
+        <p className="mt-3 rounded-xl bg-inset px-3 py-2 text-sm text-ink">
           כדי לבדוק חפיפה בין ביטוח הניתוחים לשב״ן, צריך לבחור קופה ורמת שב״ן עבור: {needNames.join(", ")}.
         </p>
       )}
@@ -131,7 +131,7 @@ export default function InsuranceCheckCard({ reloadKey }: { reloadKey: unknown }
 function OverlapItem({ o }: { o: Overlap }) {
   const warn = o.severity === "warn";
   return (
-    <div className={`rounded-[3px] border p-3 ${warn ? "border-terracotta/40 bg-wash-neg" : "border-line bg-inset"}`}>
+    <div className={`rounded-xl border p-3 ${warn ? "border-terracotta/40 bg-wash-neg" : "border-line bg-inset"}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="text-sm font-medium text-ink">
           {o.member_name && <span className="text-label">{o.member_name}: </span>}
@@ -234,7 +234,7 @@ function PlanRow({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-[3px] border border-line/60 p-2">
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line/60 p-2">
       <span className="min-w-16 text-ink">{name}</span>
       <select
         className={INPUT}

@@ -43,7 +43,7 @@ export default function SharedReportPage() {
     <main className="min-h-screen bg-backdrop text-ink">
       <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
         <header className="mb-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">
+          <p className="font-serif text-base font-semibold text-ink">
             PortfolioPilot · דוח משותף
           </p>
           {state === "ready" && detail && (
@@ -60,7 +60,7 @@ export default function SharedReportPage() {
           <p className="mt-8 text-sm text-muted">טוען דוח…</p>
         )}
         {state === "error" && (
-          <p className="mt-8 rounded-[4px] border border-dashed border-line px-4 py-10 text-center text-sm text-muted">
+          <p className="mt-8 rounded-2xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted">
             הדוח הזה לא זמין.
           </p>
         )}

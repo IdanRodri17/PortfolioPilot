@@ -39,7 +39,7 @@ export function AdviceReportCard({ review }: { review: AdviceReview }) {
   if (calls.length === 0) return null;
 
   return (
-    <section className="rounded-[4px] border border-line bg-card p-5">
+    <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
       <div className="mb-1 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <h2 className="font-serif text-lg font-medium text-ink">
           איך ההמלצות מהדוח הקודם התבררו
@@ -58,9 +58,9 @@ export function AdviceReportCard({ review }: { review: AdviceReview }) {
           return (
             <div
               key={`${call.asset}-${call.action}`}
-              className="flex items-center gap-3 rounded-[4px] border border-line bg-card p-3"
+              className="flex items-center gap-3 rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-3"
             >
-              <span className="rounded-[2px] bg-chip px-1.5 py-0.5 font-mono text-sm text-ink">{call.asset}</span>
+              <span className="rounded-lg bg-chip px-1.5 py-0.5 font-mono text-sm text-ink">{call.asset}</span>
               <span className="text-sm text-muted">
                 {ACTION_LABEL[call.action]}
               </span>

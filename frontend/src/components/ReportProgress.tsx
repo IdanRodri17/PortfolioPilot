@@ -34,7 +34,7 @@ export function ReportProgress({
   const last = [...statuses].reverse().find((s) => s.phase === "start");
   const label = (last && STEP_LABEL[last.node]) || "מתחיל";
   return (
-    <p className="flex items-center gap-3 rounded-[4px] border border-line bg-card px-4 py-3 text-sm text-muted">
+    <p className="flex items-center gap-3 rounded-3xl bg-card shadow-card ring-1 ring-line/60 px-4 py-3 text-sm text-muted">
       <span className="relative flex h-2.5 w-2.5">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ochre opacity-75" />
         <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-ochre" />

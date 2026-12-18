@@ -87,7 +87,7 @@ export function WatchlistCard({
 
   if (items === null) {
     return (
-      <section className="rounded-[4px] border border-line bg-card p-5">
+      <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
         <p className="text-sm text-faint animate-pulse">טוען רשימת מעקב…</p>
       </section>
     );
@@ -97,7 +97,7 @@ export function WatchlistCard({
   if (items.length === 0 && !canEdit) return null;
 
   return (
-    <section className="rounded-[4px] border border-line bg-card p-5">
+    <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
       <div className="mb-3">
         <h2 className="font-serif text-lg font-normal text-ink">במעקב</h2>
         <p className="mt-0.5 text-xs text-faint">
@@ -117,10 +117,10 @@ export function WatchlistCard({
             return (
               <div
                 key={s.symbol}
-                className="rounded-[4px] border border-line bg-paper p-3"
+                className="rounded-2xl border border-line bg-paper p-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-[2px] bg-chip px-1.5 py-0.5 font-mono text-xs text-ink">
+                  <span className="rounded-lg bg-chip px-1.5 py-0.5 font-mono text-xs text-ink">
                     {s.symbol}
                   </span>
                   {change != null ? (
@@ -170,12 +170,12 @@ export function WatchlistCard({
             placeholder="סימול להוספה (למשל QQQ)"
             maxLength={12}
             disabled={busy}
-            className="min-w-0 flex-1 rounded-[4px] border border-line bg-paper px-3 py-1.5 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none disabled:opacity-50"
+            className="min-w-0 flex-1 rounded-2xl border border-line bg-paper px-3 py-1.5 font-mono text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none disabled:opacity-50"
           />
           <button
             type="submit"
             disabled={busy || !input.trim()}
-            className="rounded-[4px] border border-forest bg-forest px-3 py-1.5 text-sm text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
+            className="rounded-2xl border border-forest bg-forest px-3 py-1.5 text-sm text-on-accent transition-colors hover:bg-forest-deep disabled:opacity-50"
           >
             {busy ? "…" : "הוספה"}
           </button>
