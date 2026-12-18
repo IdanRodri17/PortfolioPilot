@@ -35,6 +35,7 @@ import app.db.forgotten_models  # V40: yearly unclaimed-money checks
 import app.db.child_models  # child savings table
 import app.db.tax_models  # V40: credit points, December checklist, reserve centre
 import app.db.insurance_check_models  # V40: health-fund facts for the overlap check
+import app.db.push_models  # V51: Web Push subscriptions
 import logging  # noqa: F401
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,7 @@ from app.api.telegram import router as telegram_router
 from app.api.deliveries import router as deliveries_router
 from app.api.auth import router as auth_router
 from app.api.digests import router as digests_router
+from app.api.push import router as push_router  # V51
 
 # Browser origins permitted to call the API. The Next.js dev server runs on
 # :3000 — a different origin from the backend's :8000 — so its EventSource
@@ -198,6 +200,7 @@ def create_app() -> FastAPI:
     app.include_router(deliveries_router)
     app.include_router(auth_router)
     app.include_router(digests_router)
+    app.include_router(push_router)  # V51
 
     return app
 

@@ -43,6 +43,9 @@ export const config = {
   matcher: [
     // /api/token self-guards (returns 401 without a session), so it's excluded.
     // V15b: /r/* are public read-only shared reports (only once shared).
-    "/((?!api/auth|api/token|login|r/|_next/static|_next/image|favicon.ico).*)",
+    // V51: the service worker, manifest and icons must load without a session
+    // (the browser fetches them on its own, and an install would otherwise get
+    // the login page instead).
+    "/((?!api/auth|api/token|login|r/|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/).*)",
   ],
 };

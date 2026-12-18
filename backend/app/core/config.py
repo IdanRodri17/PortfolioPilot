@@ -91,6 +91,12 @@ class Settings(BaseSettings):
     gemelnet_resource_id: str | None = None
     pensionnet_resource_id: str | None = None
     bituachnet_resource_id: str | None = None
+    # V51: Web Push for the installed app. All three set => push is on. Make a
+    # key pair with `python -m app.tools.push_sender genkeys`. The subject is a
+    # contact the push services can reach (mailto: or https:).
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    vapid_subject: str | None = None
 
 
 @lru_cache

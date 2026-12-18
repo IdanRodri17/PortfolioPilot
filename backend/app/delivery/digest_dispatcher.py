@@ -39,6 +39,7 @@ from app.finance.gains_tax import tax_lines
 from app.finance.gains_tax_live import gains_tax_for
 from app.observability.tracing import build_run_config
 from app.tools.email_sender import send_email
+from app.tools.push_sender import send_push_to_user
 from app.tools.telegram_sender import send_telegram_message
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,19 @@ PULSE_WEEKDAYS = frozenset({1, 2, 3, 4, 5})
 DEFAULT_BRIEF_WEEKDAY = 6  # Sunday
 _DEFAULT_TZ = "Asia/Jerusalem"
 
+
+_PUSH_TITLES = {
+    "pulse": ("הדופק היומי", "Daily pulse"),
+    "brief": ("התדריך השבועי", "Weekly brief"),
+    "monthly": ("הסיכום החודשי", "Monthly summary"),
+}
+
+
+def digest_push_text(kind: str, lang: str | None, text: str) -> tuple[str, str]:
+    """V51: title and first line of a pulse / brief / monthly summary for push."""
+    he, en = _PUSH_TITLES.get(kind, ("PortfolioPilot", "PortfolioPilot"))
+    first = next((ln.strip() for ln in (text or "").splitlines() if ln.strip()), "")
+    return (he if lang == "he" else en), first
 
 def digest_kind_for(
     weekday: int, brief_weekday: int | None, day_of_month: int | None = None
@@ -237,6 +251,16 @@ async def run_digest(
         except Exception as exc:  # noqa: BLE001
             logger.warning("%s: email failed for %s — %s", kind, user_id, exc)
             channels["email"] = f"failed: {exc}"
+    # V51: a short push that opens the app, when the user turned it on.
+    try:
+        pushed = await asyncio.to_thread(
+            send_push_to_user, user_id, *digest_push_text(kind, lang, out["text"]), "/finance", kind
+        )
+        if pushed:
+            channels["push"] = pushed
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("%s: push failed for %s — %s", kind, user_id, exc)
+        channels["push"] = f"failed: {exc}"
     out["channels"] = channels
 
     if any(v == "sent" for v in channels.values()):

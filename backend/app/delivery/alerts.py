@@ -45,6 +45,7 @@ from app.tools.stock_data import (
     get_sector,
     is_crypto,
 )
+from app.tools.push_sender import send_push_to_user
 from app.tools.telegram_sender import send_telegram_message
 
 logger = logging.getLogger(__name__)
@@ -277,6 +278,18 @@ async def evaluate_for_user(user_id: str, *, dry_run: bool = False) -> dict:
         except Exception as exc:  # noqa: BLE001 — best-effort per channel
             logger.warning("alerts: email failed for %s — %s", user_id, exc)
             channels["email"] = f"failed: {exc}"
+
+    # V51: a short push to the installed app, when the user turned it on.
+    try:
+        more = f" (+{len(messages) - 1})" if len(messages) > 1 else ""
+        pushed = await asyncio.to_thread(
+            send_push_to_user, user_id, "PortfolioPilot", messages[0] + more, "/invest", "alert"
+        )
+        if pushed:
+            channels["push"] = pushed
+    except Exception as exc:  # noqa: BLE001 — best-effort per channel
+        logger.warning("alerts: push failed for %s — %s", user_id, exc)
+        channels["push"] = f"failed: {exc}"
 
     # 4. Stamp cooldown ONLY for keys that actually went out — a total send
     #    failure retries next tick rather than silently muting the condition.
