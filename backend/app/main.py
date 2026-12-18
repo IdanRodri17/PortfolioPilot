@@ -15,33 +15,21 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 # Importing config first ensures load_dotenv() runs and Settings is
 # validated before anything else (e.g., the graph) tries to touch env vars.
 from app.core.config import get_settings
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from app.delivery.dispatcher import dispatch_due
-from app.delivery.alerts import evaluate_alerts_due
-from app.db.base import Base, engine
-from app.db.light_migrations import run_light_migrations
+from app.db.base import engine
+from app.jobs import JOBS, migrate_database  # V54: shared with the CronJobs
 
 # Side-effect imports: register every ORM model on Base.metadata so
 # create_all() actually creates the tables. Without them, Base.metadata is
 # empty at startup and the tables never get made.
-import app.db.models
-import app.db.finance_models  # V32: household finance tables
-import app.db.forgotten_models  # V40: yearly unclaimed-money checks
-import app.db.child_models  # child savings table
-import app.db.tax_models  # V40: credit points, December checklist, reserve centre
-import app.db.insurance_check_models  # V40: health-fund facts for the overlap check
-import app.db.push_models  # V51: Web Push subscriptions
-import app.db.deposit_models  # V43: monthly pension deposit rows
-import app.db.fund_snapshot_models  # V44: fund fees + trailing returns
-import app.db.job_refund_models  # V45: refunds after a job change / two employers
-import app.db.cash_models  # V46: idle money in the current account
-import app.db.reserve_benefit_models  # V47: arnona / mortgage / housing for reservists
-import app.db.bank_fee_models  # V48: bank fee reform check
+import app.db.registry  # noqa: F401  (every model; V54 moved the list there)
 import logging  # noqa: F401
 
 logger = logging.getLogger(__name__)
@@ -65,10 +53,6 @@ from app.api.job_refunds import router as job_refunds_router  # V45
 from app.api.cash import router as cash_router  # V46
 from app.api.reserve_benefits import router as reserve_benefits_router  # V47
 from app.api.bank_fees import router as bank_fees_router  # V48
-from app.finance.reminders import evaluate_finance_reminders_due  # V32
-from app.finance.fund_returns import evaluate_fund_returns_due  # V34
-from app.finance.child_fund_compare import evaluate_child_fund_compare_due  # V41
-from app.finance.fund_fees import evaluate_fund_fees_due  # V44
 from app.graph.builder import set_checkpointer
 from app.observability.tracing import flush_tracing
 from app.api.delivery import router as delivery_router
@@ -78,114 +62,60 @@ from app.api.auth import router as auth_router
 from app.api.digests import router as digests_router
 from app.api.push import router as push_router  # V51
 
-# Browser origins permitted to call the API. The Next.js dev server runs on
-# :3000 — a different origin from the backend's :8000 — so its EventSource
-# and fetch calls are cross-origin and the browser blocks them without these
-# headers. curl sends no Origin, which is why SSE smoke tests pass without it.
-_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-]
+# Browser origins permitted to call the API come from CORS_ORIGINS (V54). The
+# Next.js dev server runs on :3000 — a different origin from the backend's
+# :8000 — so its EventSource and fetch calls are cross-origin and the browser
+# blocks them without these headers. In production the Ingress serves the app
+# and the API (under /backend) from one origin, so CORS isn't involved there.
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    Base.metadata.create_all(bind=engine)
-    # Additive ADD COLUMN IF NOT EXISTS for columns create_all can't add to
-    # tables that already exist (e.g. V18's alert fields). Idempotent.
-    run_light_migrations(engine)
+    settings = get_settings()
+    if settings.migrate_on_startup:
+        # V54: the same steps `python -m app.jobs migrate` runs. Turn this off
+        # (MIGRATE_ON_STARTUP=false) when a Kubernetes Job runs them first.
+        migrate_database()
     open_store()
     checkpointer = await open_checkpointer()
     set_checkpointer(checkpointer)
 
-    # In-process delivery scheduler. The tick is intentionally dumb: every N
-    # minutes it calls dispatch_due(), which runs the real per-user due check
-    # and the last_sent_at dedupe — so an over-frequent tick can never
-    # double-send, and swapping this for an external cron that POSTs
-    # /api/run-due-deliveries needs zero logic changes.
+    # In-process scheduler. Each tick is intentionally dumb: it calls a job that
+    # runs the real per-user due check and its own dedupe (last_sent_at or
+    # per-key state), so an over-frequent tick can never double-send, and
+    # running the same job from a Kubernetes CronJob (`python -m app.jobs
+    # <name>`, V54) needs zero logic changes. The list lives in app/jobs.py.
     #
     # Started here (not at import) because AsyncIOScheduler binds to the running
-    # event loop — the same reason the async checkpointer is opened in the
-    # lifespan rather than at module load.
-    scheduler = AsyncIOScheduler()
-    interval = get_settings().due_check_interval_minutes
-    scheduler.add_job(
-        dispatch_due,
-        "interval",
-        minutes=interval,
-        id="due_deliveries",
-        max_instances=1,
-        coalesce=True,
-        next_run_time=datetime.now(
-            timezone.utc
-        ),  # fire once on boot, then every interval
-    )
-    # Threshold alerts (V18) ride the same tick but are a separate job: a cheap,
-    # deterministic, no-LLM market-data check that pushes condition-based alerts
-    # (price/portfolio move, concentration). Its own per-rule cooldown dedupe
-    # lives in DeliveryPreference.alert_state, so a frequent tick never spams.
-    scheduler.add_job(
-        evaluate_alerts_due,
-        "interval",
-        minutes=interval,
-        id="threshold_alerts",
-        max_instances=1,
-        coalesce=True,
-        next_run_time=datetime.now(timezone.utc),
-    )
-    # V32: household finance reminders (tax refund/106/coordination, study-fund
-    # liquidity, policy end). Deduped per reminder key; sends 09:00-21:00 IL.
-    scheduler.add_job(
-        evaluate_finance_reminders_due,
-        "interval",
-        minutes=interval,
-        id="finance_reminders",
-        max_instances=1,
-        coalesce=True,
-        next_run_time=datetime.now(timezone.utc),
-    )
-    # V34: official monthly fund returns for every linked fund. Each fund is
-    # fetched at most once per 20h, so a 6-hour tick is cheap.
-    scheduler.add_job(
-        evaluate_fund_returns_due,
-        "interval",
-        hours=6,
-        id="fund_returns",
-        max_instances=1,
-        coalesce=True,
-        next_run_time=datetime.now(timezone.utc) + timedelta(minutes=2),
-    )
-    # V41: returns of every child-savings fund, for comparing a child's fund
-    # with its peers. Refetched only when older than ~25 days.
-    scheduler.add_job(
-        evaluate_child_fund_compare_due,
-        "interval",
-        hours=6,
-        id="child_fund_compare",
-        max_instances=1,
-        coalesce=True,
-        next_run_time=datetime.now(timezone.utc) + timedelta(minutes=4),
-    )
-    # V44: fees and trailing returns of each linked fund and its group.
-    # Refetched only when older than ~25 days.
-    scheduler.add_job(
-        evaluate_fund_fees_due,
-        "interval",
-        hours=6,
-        id="fund_fees",
-        max_instances=1,
-        coalesce=True,
-        next_run_time=datetime.now(timezone.utc) + timedelta(minutes=6),
-    )
-    scheduler.start()
-    logger.warning(
-        "Delivery scheduler started: dispatch_due + alerts now, then every %d min",
-        interval,
-    )
+    # event loop, the same reason the async checkpointer is opened here.
+    scheduler: AsyncIOScheduler | None = None
+    if settings.scheduler_enabled:
+        scheduler = AsyncIOScheduler()
+        interval = timedelta(minutes=settings.due_check_interval_minutes)
+        now = datetime.now(timezone.utc)
+        for job in JOBS:
+            scheduler.add_job(
+                job.load(),
+                "interval",
+                seconds=int((job.every or interval).total_seconds()),
+                id=job.scheduler_id,
+                max_instances=1,
+                coalesce=True,
+                next_run_time=now + job.first_run_delay,  # once on boot, then every interval
+            )
+        scheduler.start()
+        logger.warning(
+            "Scheduler started with %d jobs; the due checks run every %d min",
+            len(JOBS),
+            settings.due_check_interval_minutes,
+        )
+    else:
+        logger.warning("SCHEDULER_ENABLED=false: run the jobs with `python -m app.jobs`")
 
     yield
 
-    scheduler.shutdown(wait=False)
+    if scheduler is not None:
+        scheduler.shutdown(wait=False)
     flush_tracing()  # V27: send buffered Langfuse spans before exit
     await close_checkpointer()
     close_store()
@@ -200,20 +130,25 @@ def create_app() -> FastAPI:
     longer touches the database (cleaner for tests).
     """
     # Fail-fast settings validation. Raises ValidationError on missing vars.
-    get_settings()
+    settings = get_settings()
+    # V54: no public API explorer on the server.
+    docs_off = settings.is_production
 
     app = FastAPI(
         title="PortfolioPilot",
         version="0.40.0",
         description="Household finance assistant: portfolio, pensions, study funds, insurance, tax reminders, digests.",
         lifespan=lifespan,
+        docs_url=None if docs_off else "/docs",
+        redoc_url=None if docs_off else "/redoc",
+        openapi_url=None if docs_off else "/openapi.json",
     )
 
     # Starlette middleware wraps the whole app regardless of add order, so
     # every route (incl. the SSE stream) gets the CORS headers.
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=_ALLOWED_ORIGINS,
+        allow_origins=settings.cors_origin_list,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -221,6 +156,19 @@ def create_app() -> FastAPI:
     @app.get("/api/health", summary="Liveness check")
     async def health() -> dict:
         return {"status": "ok"}
+
+    @app.get("/api/ready", summary="Readiness check: the database answers")
+    def ready() -> JSONResponse:
+        # V54: for a Kubernetes readinessProbe. /api/health says the process is
+        # up (liveness); this says it can serve, so traffic waits while Postgres
+        # is down instead of failing. Sync def: FastAPI runs it in a thread.
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+        except Exception:  # noqa: BLE001 - any DB error means not ready
+            logger.warning("Readiness check: database not reachable", exc_info=True)
+            return JSONResponse({"status": "unavailable"}, status_code=503)
+        return JSONResponse({"status": "ok"})
 
     app.include_router(generate_router)
     app.include_router(portfolio_router)

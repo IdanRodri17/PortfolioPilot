@@ -23,14 +23,19 @@ Security shape:
 Versioning:
     V8: this file (V8a). The hashed_password column on User is seeded out of
         band (psql) for idan_demo; a future signup endpoint would write it.
+    V54: failed-login limiter (429 + Retry-After, see core/login_limiter.py),
+         and the email match ignores case (phones capitalise the first letter).
+         Users are created with `python -m app.tools.create_user`.
 """
 
 import logging
 
 import bcrypt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.login_limiter import login_limiter
 from app.db.base import get_db
 from app.db.models import User
 from app.schemas.auth import AuthVerifyRequest, AuthVerifyResponse
@@ -48,6 +53,7 @@ router = APIRouter()
 def verify_credentials(
     payload: AuthVerifyRequest,
     db: Session = Depends(get_db),
+    x_client_ip: str | None = Header(default=None, max_length=64),
 ) -> AuthVerifyResponse:
     """Verify credentials and return the user identity, or 401.
 
@@ -60,8 +66,18 @@ def verify_credentials(
         detail="Invalid email or password",
     )
 
-    user = db.query(User).filter(User.email == payload.email).first()
+    email = payload.email.strip()
+    wait = login_limiter.retry_after(email, x_client_ip)
+    if wait:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed attempts. Try again later.",
+            headers={"Retry-After": str(wait)},
+        )
+
+    user = db.query(User).filter(func.lower(User.email) == email.lower()).first()
     if user is None or not user.hashed_password:
+        login_limiter.record_failure(email, x_client_ip)
         raise invalid
 
     try:
@@ -74,15 +90,19 @@ def verify_credentials(
         # makes checkpw raise rather than return False. Treat as a failed
         # login, but log it — it signals a bad seed, not a bad password.
         logger.warning("verify_credentials: malformed hash for user %s", user.id)
+        login_limiter.record_failure(email, x_client_ip)
         raise invalid
 
     if not ok:
+        login_limiter.record_failure(email, x_client_ip)
         raise invalid
+
+    login_limiter.record_success(email)
 
     # name is nullable on the User model; fall back to the id for the session
     # display name so NextAuth always gets a non-null string.
     return AuthVerifyResponse(
         user_id=user.id,
         name=user.name or user.id,
-        email=user.email or payload.email,
+        email=user.email or email,
     )
