@@ -2,13 +2,13 @@
 
 import type { TaxResponse } from "@/lib/taxApi";
 
-export const SECTION = "rounded-[4px] border border-line bg-card p-5";
-export const H2 = "mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint";
+export const SECTION = "rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60";
+export const H2 = "mb-3 font-serif text-base font-semibold text-ink";
 export const BTN =
-  "rounded-[3px] border border-line bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest disabled:opacity-50";
+  "rounded-xl border border-line bg-inset min-h-10 px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-forest disabled:opacity-50";
 export const BTN_PRIMARY =
-  "rounded-[3px] bg-forest px-3 py-1.5 text-sm text-white transition-opacity hover:opacity-90 disabled:opacity-50";
-export const INPUT = "rounded-[3px] border border-line bg-inset px-2 py-1 text-sm text-ink";
+  "rounded-xl bg-forest min-h-10 px-4 py-2 text-sm font-medium text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50";
+export const INPUT = "rounded-xl border border-line bg-inset min-h-10 px-3 py-2 text-base sm:text-sm text-ink";
 
 export type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
 
@@ -49,7 +49,7 @@ export function YesNo({
 
 export function Approx() {
   return (
-    <span className="mr-1 rounded-[2px] bg-wash-neg px-1 text-[10px] text-terracotta" title="ערך משוער: הכלל לשנה הזו לא בטבלה">
+    <span className="mr-1 rounded-lg bg-wash-neg px-1 text-[10px] text-terracotta" title="ערך משוער: הכלל לשנה הזו לא בטבלה">
       משוער
     </span>
   );

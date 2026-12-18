@@ -30,6 +30,7 @@ from app.db.models import User
 from app.finance import deposit_store, forgotten_store, goals_store, logic, money_calendar, networth_store, nudge_store, nudges
 from app.finance.render import render_reminders_email, render_reminders_telegram
 from app.tools.email_sender import send_email
+from app.tools.push_sender import send_push_to_user
 from app.tools.telegram_sender import send_telegram_message
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,15 @@ SEND_HOURS = (9, 21)
 
 def _subject(lang: str | None) -> str:
     return "PortfolioPilot · תזכורות כספים" if lang == "he" else "PortfolioPilot · household finance reminders"
+
+
+def push_text(due: list[dict], lang: str | None) -> tuple[str, str]:
+    """V51: title and one line for the push notification about due reminders."""
+    he = lang == "he"
+    first = due[0].get("title_he" if he else "title_en") or due[0].get("title_he") or ""
+    if len(due) > 1:
+        first += f" (ועוד {len(due) - 1})" if he else f" (+{len(due) - 1} more)"
+    return ("תזכורת מהבית" if he else "Household reminder"), first
 
 
 def collect_reminders(db, owner: str, h: dict, today) -> list[dict]:
@@ -83,11 +93,25 @@ async def run_for_household(owner: str, now: datetime | None = None) -> dict:
         sent: dict[str, dict] = {}
         any_ok = False
         for user in [u for u in recipients if u is not None]:
-            pref = user.delivery_preference
-            if pref is None or not pref.enabled:
-                continue
             lang = user.language or "en"
             channels: dict[str, str] = {}
+            # V51: push goes to anyone who turned it on in Settings, even with
+            # no Telegram/email delivery set up.
+            try:
+                pushed = await asyncio.to_thread(
+                    send_push_to_user, user.id, *push_text(due, lang), "/finance", "reminders"
+                )
+                if pushed:
+                    channels["push"] = pushed
+                    any_ok = any_ok or pushed == "sent"
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("finance reminders: push failed for %s — %s", user.id, exc)
+                channels["push"] = f"failed: {exc}"
+            pref = user.delivery_preference
+            if pref is None or not pref.enabled:
+                if channels:
+                    sent[user.id] = channels
+                continue
             if pref.deliver_telegram and user.telegram_chat_id:
                 try:
                     await asyncio.to_thread(

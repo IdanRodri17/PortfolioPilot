@@ -43,7 +43,7 @@ export function ReserveCentre({ m, data, run }: { m: MemberTax; data: TaxRespons
         <ReserveYearResult key={r.year} r={r} data={data} />
       ))}
 
-      <div className="rounded-[3px] border border-line p-4">
+      <div className="rounded-xl border border-line p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
           <b>ימי מילואים של {m.display_name} בשנת</b>
           <select className={INPUT} value={year} onChange={(e) => setYear(Number(e.target.value))}>
@@ -62,7 +62,7 @@ export function ReserveCentre({ m, data, run }: { m: MemberTax; data: TaxRespons
 
 function ReserveYearResult({ r, data }: { r: ReserveResult; data: TaxResponse }) {
   return (
-    <div className="rounded-[3px] border border-line p-4">
+    <div className="rounded-xl border border-line p-4">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-4 text-sm">
         <b>{r.year}</b>
         <span>{r.days} ימים</span>

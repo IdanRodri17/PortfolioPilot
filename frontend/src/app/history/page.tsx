@@ -11,7 +11,7 @@ import {
   ReferenceLine,
   ResponsiveContainer,
 } from "recharts";
-import { getReportsHistory, getReport, getReportSeries } from "@/lib/api";
+import { getReportsHistory, getReport, getReportSeries, getFxRate } from "@/lib/api";
 import type {
   ReportSummary,
   ReportDetail,
@@ -21,7 +21,21 @@ import { FinalReportView } from "@/components/FinalReportView";
 
 import { useUserId } from "@/lib/useUserId";
 import { AppNav } from "@/components/AppNav";
+import { CONCENTRATION_LABEL } from "@/lib/he";
+
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+type Fmt = (usdAmount: number) => string;
+
+// V41: history shows ₪ at TODAY's rate (one rate for every row), so the rows
+// stay comparable. The page says so under the title. Falls back to $.
+function makeFmt(ilsPerUsd: number | null): Fmt {
+  if (!ilsPerUsd) return (v) => usd.format(v);
+  return (v) => `₪${Math.round(v * ilsPerUsd).toLocaleString("en-US")}`;
+}
+
+function dateTimeHe(iso: string): string {
+  return new Date(iso).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" });
+}
 const pct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
 interface TrendPoint {
@@ -37,18 +51,18 @@ interface TrendTooltipProps {
   payload?: { payload: TrendPoint }[];
 }
 
-const SP500_COLOR = "#A89E8E"; // warm gray
-const NASDAQ_COLOR = "#B07D2B"; // ochre
+const SP500_COLOR = "#8C9C98"; // grey
+const NASDAQ_COLOR = "#E07B3A"; // orange
 
-function TrendTooltip({ active, payload }: TrendTooltipProps) {
+function TrendTooltip({ active, payload, fmt }: TrendTooltipProps & { fmt: Fmt }) {
   if (!active || !payload?.length) return null;
   const p = payload[0].payload;
   return (
-    <div className="rounded-[3px] border border-line bg-card px-3 py-2 text-xs shadow-lg">
+    <div className="rounded-xl border border-line bg-card px-3 py-2 text-xs shadow-lg">
       <p className="text-muted">{p.label}</p>
       <p className="font-mono text-ink">
-        Portfolio {pct(p.portfolioPct)}{" "}
-        <span className="text-faint">({usd.format(p.totalUsd)})</span>
+        התיק {pct(p.portfolioPct)}{" "}
+        <span className="text-faint">({fmt(p.totalUsd)})</span>
       </p>
       {p.sp500Pct != null && (
         <p className="font-mono text-faint">S&amp;P 500 {pct(p.sp500Pct)}</p>
@@ -60,7 +74,7 @@ function TrendTooltip({ active, payload }: TrendTooltipProps) {
   );
 }
 
-function ValueTrendChart({ series }: { series: ReportSeriesPoint[] }) {
+function ValueTrendChart({ series, fmt }: { series: ReportSeriesPoint[]; fmt: Fmt }) {
   const [showSp500, setShowSp500] = useState(true);
   const [showNasdaq, setShowNasdaq] = useState(true);
 
@@ -73,7 +87,7 @@ function ValueTrendChart({ series }: { series: ReportSeriesPoint[] }) {
   // each index's own % return.
   const firstTotal = series[0].total_usd;
   const data: TrendPoint[] = series.map((p) => ({
-    label: new Date(p.generated_at).toLocaleDateString(undefined, {
+    label: new Date(p.generated_at).toLocaleDateString("he-IL", {
       month: "short",
       day: "numeric",
     }),
@@ -90,14 +104,14 @@ function ValueTrendChart({ series }: { series: ReportSeriesPoint[] }) {
   const hasNasdaq = data.some((d) => d.nasdaqPct != null);
 
   return (
-    <section className="mt-8 rounded-[4px] border border-line bg-card p-5">
+    <section className="mt-8 rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-serif text-lg font-medium tracking-wide text-ink">
-          Performance vs the market
+          התשואה שלכם מול השוק
         </h2>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
           <span className="flex items-center gap-1.5 text-muted">
-            <span className="h-0.5 w-4 rounded bg-forest" /> Your portfolio
+            <span className="h-0.5 w-4 rounded bg-forest" /> התיק שלכם
           </span>
           {hasSp500 && (
             <label className="flex cursor-pointer items-center gap-1.5 text-muted">
@@ -105,7 +119,7 @@ function ValueTrendChart({ series }: { series: ReportSeriesPoint[] }) {
                 type="checkbox"
                 checked={showSp500}
                 onChange={(e) => setShowSp500(e.target.checked)}
-                className="h-3 w-3 cursor-pointer accent-[#A89E8E]"
+                className="h-3 w-3 cursor-pointer accent-[#8C9C98]"
               />
               <span
                 className="h-0.5 w-4 rounded"
@@ -120,7 +134,7 @@ function ValueTrendChart({ series }: { series: ReportSeriesPoint[] }) {
                 type="checkbox"
                 checked={showNasdaq}
                 onChange={(e) => setShowNasdaq(e.target.checked)}
-                className="h-3 w-3 cursor-pointer accent-[#B07D2B]"
+                className="h-3 w-3 cursor-pointer accent-[#E07B3A]"
               />
               <span
                 className="h-0.5 w-4 rounded"
@@ -133,26 +147,26 @@ function ValueTrendChart({ series }: { series: ReportSeriesPoint[] }) {
       </div>
       <ResponsiveContainer width="100%" height={220}>
         <LineChart data={data} margin={{ top: 5, right: 12, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke="#ECE5D8" strokeDasharray="3 3" />
+          <CartesianGrid stroke="#E4E9E7" strokeDasharray="3 3" />
           <XAxis
             dataKey="label"
-            stroke="#8A8175"
+            stroke="#566664"
             fontSize={11}
             tickLine={false}
-            axisLine={{ stroke: "#ECE5D8" }}
+            axisLine={{ stroke: "#E4E9E7" }}
             minTickGap={24}
           />
           <YAxis
-            stroke="#8A8175"
+            stroke="#566664"
             fontSize={11}
             tickLine={false}
             axisLine={false}
             width={48}
             tickFormatter={(v: number) => `${v.toFixed(0)}%`}
           />
-          <Tooltip content={<TrendTooltip />} />
+          <Tooltip content={<TrendTooltip fmt={fmt} />} />
           {/* Baseline: 0% = the first report. */}
-          <ReferenceLine y={0} stroke="#D8CFC0" strokeDasharray="2 2" />
+          <ReferenceLine y={0} stroke="#CBD3D0" strokeDasharray="2 2" />
           {hasSp500 && showSp500 && (
             <Line
               type="monotone"
@@ -180,9 +194,9 @@ function ValueTrendChart({ series }: { series: ReportSeriesPoint[] }) {
           <Line
             type="monotone"
             dataKey="portfolioPct"
-            stroke="#2F5D45"
+            stroke="#0F6E64"
             strokeWidth={2}
-            dot={{ r: 3, fill: "#2F5D45" }}
+            dot={{ r: 3, fill: "#0F6E64" }}
             activeDot={{ r: 5 }}
             isAnimationActive={false}
           />
@@ -201,6 +215,8 @@ export default function HistoryPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
+  const [ilsPerUsd, setIlsPerUsd] = useState<number | null>(null);
+  const fmt = makeFmt(ilsPerUsd);
   // The opened report renders directly under its own row; scroll it into view so
   // a click always visibly lands somewhere.
   const detailRef = useRef<HTMLDivElement>(null);
@@ -221,6 +237,16 @@ export default function HistoryPage() {
     };
   }, [userId]);
 
+  useEffect(() => {
+    let active = true;
+    getFxRate()
+      .then((r) => active && setIlsPerUsd(r.ils_per_usd))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   async function openReport(id: string) {
     setOpeningId(id);
     setDetailLoading(true);
@@ -229,7 +255,7 @@ export default function HistoryPage() {
       setSelected(await getReport(id));
     } catch {
       setSelected(null);
-      setDetailError("Could not load this report. Please try again.");
+      setDetailError("לא הצלחתי לטעון את הדוח. כדאי לנסות שוב.");
     } finally {
       setDetailLoading(false);
     }
@@ -247,20 +273,23 @@ export default function HistoryPage() {
       <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="no-print">
           <AppNav />
-          <h1 className="mt-3 font-serif text-3xl font-medium tracking-[-0.02em] sm:text-4xl">Report history</h1>
-          <p className="mt-1 text-sm text-muted">Past analyses, newest first. Click one to view it.</p>
+          <h1 className="mt-3 font-serif text-3xl font-medium tracking-[-0.02em] sm:text-4xl">היסטוריית דוחות</h1>
+          <p className="mt-1 text-sm text-muted">
+            דוחות קודמים, מהחדש לישן. לחיצה פותחת את הדוח.
+            {ilsPerUsd && " הסכומים בשקלים לפי השער של היום, כדי שאפשר יהיה להשוות בין הדוחות."}
+          </p>
         </div>
 
-        {load === "loading" && <p className="mt-8 text-sm text-faint">Loading history…</p>}
-        {load === "error" && <p className="mt-8 text-sm text-terracotta">Could not load history.</p>}
+        {load === "loading" && <p className="mt-8 text-sm text-faint">טוען היסטוריה…</p>}
+        {load === "error" && <p className="mt-8 text-sm text-terracotta">לא הצלחתי לטעון את ההיסטוריה.</p>}
         {load === "ready" && (
           <div className="no-print">
-            <ValueTrendChart series={series} />
+            <ValueTrendChart series={series} fmt={fmt} />
           </div>
         )}
         {load === "ready" && reports.length === 0 && (
-          <p className="mt-8 rounded-[4px] border border-dashed border-line px-4 py-10 text-center text-sm text-faint">
-            No reports yet. Generate one from the Investments page.
+          <p className="mt-8 rounded-2xl border border-dashed border-line px-4 py-10 text-center text-sm text-faint">
+            עוד אין דוחות. אפשר להפיק דוח מעמוד ההשקעות.
           </p>
         )}
 
@@ -275,7 +304,7 @@ export default function HistoryPage() {
                 <li key={r.report_id}>
                   <button
                     onClick={() => openReport(r.report_id)}
-                    className={`no-print flex min-h-[40px] w-full items-center justify-between gap-4 rounded-[4px] border px-4 py-3 text-left transition-colors ${
+                    className={`no-print flex min-h-[40px] w-full items-center justify-between gap-4 rounded-2xl border px-4 py-3 text-start transition-colors ${
                       isSel
                         ? "border-forest bg-wash-pos"
                         : "border-line bg-card hover:bg-inset"
@@ -283,13 +312,13 @@ export default function HistoryPage() {
                   >
                     <div>
                       <p className="font-mono text-sm text-ink">
-                        {r.total_usd != null ? usd.format(r.total_usd) : "—"}
-                        <span className={`ml-2 text-xs ${up ? "text-forest" : "text-terracotta"}`}>
+                        {r.total_usd != null ? fmt(r.total_usd) : "—"}
+                        <span className={`ms-2 text-xs ${up ? "text-forest" : "text-terracotta"}`}>
                           {up ? "▲" : "▼"} {Math.abs(change).toFixed(2)}%
                         </span>
                       </p>
                       <p className="mt-0.5 text-xs text-faint">
-                        {new Date(r.generated_at).toLocaleString()}
+                        {dateTimeHe(r.generated_at)}
                       </p>
                     </div>
                     {r.confidence_flag && (
@@ -300,14 +329,14 @@ export default function HistoryPage() {
                             : "bg-ochre/10 text-ochre"
                         }`}
                       >
-                        {r.confidence_flag}
+                        ביטחון {CONCENTRATION_LABEL[r.confidence_flag] ?? r.confidence_flag}
                       </span>
                     )}
                   </button>
 
                   {/* The opened report renders directly under its own row. */}
                   {isOpening && detailLoading && (
-                    <p className="no-print mt-3 text-sm text-faint">Loading report…</p>
+                    <p className="no-print mt-3 text-sm text-faint">טוען דוח…</p>
                   )}
                   {isOpening && detailError && !detailLoading && (
                     <p className="no-print mt-3 text-sm text-terracotta">
@@ -318,7 +347,7 @@ export default function HistoryPage() {
                     <div ref={detailRef} className="mt-4 scroll-mt-6">
                       <div className="no-print mb-3 flex items-center justify-between">
                         <h2 className="font-serif text-lg font-medium tracking-wide text-muted">
-                          Report · {new Date(selected.generated_at).toLocaleString()}
+                          דוח · {dateTimeHe(selected.generated_at)}
                         </h2>
                         <button
                           onClick={() => {
@@ -327,7 +356,7 @@ export default function HistoryPage() {
                           }}
                           className="text-xs text-label transition-colors hover:text-muted"
                         >
-                          Close ✕
+                          סגירה ✕
                         </button>
                       </div>
                       <FinalReportView

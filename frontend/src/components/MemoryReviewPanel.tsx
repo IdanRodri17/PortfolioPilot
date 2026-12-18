@@ -41,21 +41,21 @@ export function MemoryReviewPanel({
   const allIndices = proposedMemories.map((_, i) => i);
 
   return (
-    <section className="no-print rounded-[4px] border border-line bg-card p-5 text-ink">
+    <section className="no-print rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-5 text-ink">
       <div className="max-w-2xl">
         <h2 className="font-serif text-lg font-medium tracking-tight text-ink">
-          Review what PortfolioPilot learned
+          מה למדתי מהדוח הזה
         </h2>
         <p className="mt-1 text-sm text-muted">
-          These insights were distilled from this report. Choose which to keep in
-          long-term memory — only the ones you approve are saved.
+          אלה דברים שלמדתי עליכם מהדוח. בחרו מה לזכור לדוחות הבאים. רק מה שתאשרו
+          נשמר.
         </p>
 
         <ul className="mt-5 space-y-2">
           {proposedMemories.map((m, i) => (
             <li key={i}>
               <label
-                className={`flex cursor-pointer items-start gap-3 rounded-[3px] border p-3 transition-colors ${
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
                   checked[i]
                     ? "border-forest/40 bg-wash-pos"
                     : "border-line bg-card"
@@ -66,7 +66,7 @@ export function MemoryReviewPanel({
                   checked={checked[i]}
                   onChange={() => toggle(i)}
                   disabled={saving}
-                  className="mt-0.5 h-4 w-4 flex-shrink-0 accent-[#2f5d45]"
+                  className="mt-0.5 h-4 w-4 flex-shrink-0"
                 />
                 <span className="text-sm leading-relaxed text-ink">
                   {m.insight}
@@ -82,22 +82,22 @@ export function MemoryReviewPanel({
             disabled={saving}
             className="min-h-[40px] text-sm text-label transition-colors hover:text-terracotta disabled:opacity-50"
           >
-            Reject all
+            לא לשמור כלום
           </button>
           <div className="flex items-center gap-2">
             <button
               onClick={() => onApprove(allIndices)}
               disabled={saving}
-              className="min-h-[40px] rounded-[2px] border border-field px-3 py-2 text-sm text-muted transition-colors hover:bg-inset disabled:opacity-50"
+              className="min-h-[40px] rounded-lg border border-field px-3 py-2 text-sm text-muted transition-colors hover:bg-inset disabled:opacity-50"
             >
-              Approve all
+              לשמור הכל
             </button>
             <button
               onClick={() => onApprove(selectedIndices)}
               disabled={saving || selectedIndices.length === 0}
-              className="min-h-[40px] rounded-[2px] bg-forest px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-forest-deep disabled:opacity-50"
+              className="min-h-[40px] rounded-lg bg-forest px-4 py-2 text-sm font-medium text-on-accent transition-colors hover:bg-forest-deep disabled:opacity-50"
             >
-              {saving ? "Saving…" : `Approve selected (${selectedIndices.length})`}
+              {saving ? "שומר…" : `לשמור את המסומנים (${selectedIndices.length})`}
             </button>
           </div>
         </div>

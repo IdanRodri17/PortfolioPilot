@@ -79,8 +79,8 @@ export function TaxBenefits({ reloadKey }: { reloadKey: unknown }) {
           </span>
         )}
       </div>
-      {error && <p className="mb-3 rounded-[3px] bg-wash-neg px-3 py-2 text-sm text-terracotta">{error}</p>}
-      {notice && <p className="mb-3 rounded-[3px] bg-wash-pos px-3 py-2 text-sm text-forest">{notice}</p>}
+      {error && <p className="mb-3 rounded-xl bg-wash-neg px-3 py-2 text-sm text-terracotta">{error}</p>}
+      {notice && <p className="mb-3 rounded-xl bg-wash-pos px-3 py-2 text-sm text-forest">{notice}</p>}
       {!data || !m ? (
         <p className="text-sm text-muted">טוען…</p>
       ) : (
@@ -103,8 +103,8 @@ export function TaxBenefits({ reloadKey }: { reloadKey: unknown }) {
               <button
                 key={k}
                 onClick={() => setTab(k)}
-                className={`rounded-[3px] px-3 py-1 text-sm ${
-                  tab === k ? "bg-forest text-white" : "border border-line text-ink"
+                className={`rounded-xl px-3 py-1 text-sm ${
+                  tab === k ? "bg-forest text-on-accent" : "border border-line text-ink"
                 }`}
               >
                 {label}

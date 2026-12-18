@@ -5,10 +5,10 @@ import type { BaseCurrency } from "@/lib/money";
 
 /**
  * The report's display base currency (V17), persisted in localStorage so the
- * choice sticks across reports and pages. Defaults to USD.
+ * choice sticks across reports and pages. Defaults to ₪ (V41: the household is Israeli).
  */
 export function useBaseCurrency(): [BaseCurrency, (b: BaseCurrency) => void] {
-  const [base, setBaseState] = useState<BaseCurrency>("USD");
+  const [base, setBaseState] = useState<BaseCurrency>("ILS");
 
   useEffect(() => {
     // SSR-safe: render the default, then adopt the persisted choice on mount.

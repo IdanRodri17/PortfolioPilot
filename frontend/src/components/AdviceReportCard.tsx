@@ -10,31 +10,27 @@
  */
 
 import type { AdviceReview, GradedCall } from "@/lib/types";
+import { ACTION_LABEL } from "@/lib/he";
 
 const GRADE_META: Record<GradedCall["grade"], { label: string; chip: string }> = {
   good: {
-    label: "Aged well",
+    label: "התברר כנכון",
     chip: "bg-wash-pos text-forest",
   },
   poor: {
-    label: "Aged poorly",
+    label: "התברר כשגוי",
     chip: "bg-wash-neg text-terracotta",
   },
   neutral: {
-    label: "Neutral",
+    label: "ללא שינוי",
     chip: "bg-ochre/10 text-ochre",
   },
   insufficient_data: {
-    label: "No data",
+    label: "אין נתונים",
     chip: "bg-inset text-faint",
   },
 };
 
-const ACTION_LABEL: Record<GradedCall["action"], string> = {
-  reduce: "Reduce",
-  increase: "Increase",
-  hold: "Hold",
-};
 
 export function AdviceReportCard({ review }: { review: AdviceReview }) {
   // Only buy/sell calls are worth grading: a "hold" on a single index fund
@@ -43,16 +39,16 @@ export function AdviceReportCard({ review }: { review: AdviceReview }) {
   if (calls.length === 0) return null;
 
   return (
-    <section className="rounded-[4px] border border-line bg-card p-5">
+    <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
       <div className="mb-1 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <h2 className="font-serif text-lg font-medium text-ink">
-          How last report&apos;s calls aged
+          איך ההמלצות מהדוח הקודם התבררו
         </h2>
         <span className="text-xs text-faint">{review.summary}</span>
       </div>
       <p className="mb-3 text-xs text-label">
-        Backward-looking, single-step grade since {review.recommended_at} — not a
-        performance guarantee.
+        בדיקה לאחור מאז {review.recommended_at}, לפי תנועת המחיר בלבד. זו לא
+        הבטחה לעתיד.
       </p>
       <div className="space-y-2">
         {calls.map((call) => {
@@ -62,13 +58,13 @@ export function AdviceReportCard({ review }: { review: AdviceReview }) {
           return (
             <div
               key={`${call.asset}-${call.action}`}
-              className="flex items-center gap-3 rounded-[4px] border border-line bg-card p-3"
+              className="flex items-center gap-3 rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-3"
             >
-              <span className="rounded-[2px] bg-chip px-1.5 py-0.5 font-mono text-sm text-ink">{call.asset}</span>
+              <span className="rounded-lg bg-chip px-1.5 py-0.5 font-mono text-sm text-ink">{call.asset}</span>
               <span className="text-sm text-muted">
                 {ACTION_LABEL[call.action]}
               </span>
-              <span className="ml-auto font-mono text-xs">
+              <span className="ms-auto font-mono text-xs">
                 {move == null ? (
                   <span className="text-faint">—</span>
                 ) : (

@@ -11,12 +11,13 @@
 
 import type { ReactNode } from "react";
 import type { ReportDiff } from "@/lib/types";
+import { SENTIMENT_LABEL } from "@/lib/he";
 
 export function SinceLastReport({ diff }: { diff: ReportDiff }) {
   if (diff.first_report) {
     return (
-      <div className="rounded-[4px] border border-line bg-card px-4 py-2.5 text-sm text-faint">
-        First report — nothing to compare yet.
+      <div className="rounded-3xl bg-card shadow-card ring-1 ring-line/60 px-4 py-2.5 text-sm text-faint">
+        זה הדוח הראשון, אז עוד אין למה להשוות.
       </div>
     );
   }
@@ -35,7 +36,7 @@ export function SinceLastReport({ diff }: { diff: ReportDiff }) {
             : "bg-wash-neg text-terracotta"
         }`}
       >
-        Value {up ? "+" : ""}
+        שווי {up ? "+" : ""}
         {delta.toFixed(2)}%
       </span>,
     );
@@ -47,8 +48,8 @@ export function SinceLastReport({ diff }: { diff: ReportDiff }) {
         key={`s-${f.asset}`}
         className="rounded-full bg-chip px-2.5 py-0.5 text-xs text-muted"
       >
-        <span className="font-mono text-ink">{f.asset}</span> {f.previous} →{" "}
-        {f.current}
+        <span className="font-mono text-ink">{f.asset}</span> {SENTIMENT_LABEL[f.previous] ?? f.previous} ←{" "}
+        {SENTIMENT_LABEL[f.current] ?? f.current}
       </span>,
     );
   }
@@ -59,7 +60,7 @@ export function SinceLastReport({ diff }: { diff: ReportDiff }) {
         key={`n-${rec}`}
         className="rounded-full bg-ochre/10 px-2.5 py-0.5 text-xs text-ochre"
       >
-        New: {rec}
+        חדש: {rec}
       </span>,
     );
   }
@@ -70,21 +71,21 @@ export function SinceLastReport({ diff }: { diff: ReportDiff }) {
         key={`r-${rec}`}
         className="rounded-full bg-wash-pos px-2.5 py-0.5 text-xs text-forest"
       >
-        Resolved: {rec}
+        נסגר: {rec}
       </span>,
     );
   }
 
   return (
-    <div className="rounded-[4px] border border-line bg-card px-4 py-3">
+    <div className="rounded-3xl bg-card shadow-card ring-1 ring-line/60 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">
-          Since last report
+        <span className="font-serif text-base font-semibold text-ink">
+          מאז הדוח הקודם
         </span>
         {chips.length > 0 ? (
           chips
         ) : (
-          <span className="text-sm text-faint">No material changes.</span>
+          <span className="text-sm text-faint">אין שינויים משמעותיים.</span>
         )}
       </div>
     </div>

@@ -65,7 +65,7 @@ function YearCard({
     run(() => putCreditYear(m.member_id, y.year, { ...input, ...patch, claims: { ...input.claims, ...patch.claims } }), ok);
 
   return (
-    <details className="rounded-[3px] border border-line" open={y.missing_value_ils > 0}>
+    <details className="rounded-xl border border-line" open={y.missing_value_ils > 0}>
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm">
         <b>{y.year}</b>
         <span className="text-muted">

@@ -20,6 +20,7 @@
 
 import { useEffect, useState } from "react";
 import { getPortfolio } from "@/lib/api";
+import { RISK_LABEL } from "@/lib/he";
 import type { PortfolioResponse, RiskProfile } from "@/lib/types";
 
 const RISK_STYLES: Record<RiskProfile, string> = {
@@ -49,20 +50,20 @@ export function PortfolioOverview({ userId }: { userId: string }) {
   }, [userId]);
 
   return (
-    <section className="rounded-[4px] border border-line bg-card p-5">
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
-        Holdings
+    <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
+      <h2 className="mb-3 font-serif text-base font-semibold text-ink">
+        מה יש בתיק
       </h2>
 
       {state.status === "loading" && (
         <p className="py-6 text-center text-sm text-faint">
-          Loading portfolio…
+          טוען את התיק…
         </p>
       )}
 
       {state.status === "error" && (
         <p className="py-6 text-center text-sm text-terracotta">
-          Could not load portfolio.
+          לא הצלחתי לטעון את התיק.
         </p>
       )}
 
@@ -72,10 +73,10 @@ export function PortfolioOverview({ userId }: { userId: string }) {
             <span
               className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${RISK_STYLES[state.data.risk_profile]}`}
             >
-              {state.data.risk_profile}
+              {RISK_LABEL[state.data.risk_profile]}
             </span>
             <span className="text-xs text-faint">
-              {Object.keys(state.data.assets).length} assets
+              {Object.keys(state.data.assets).length} נכסים
             </span>
           </div>
 
@@ -85,9 +86,9 @@ export function PortfolioOverview({ userId }: { userId: string }) {
               .map(([symbol, qty]) => (
                 <li
                   key={symbol}
-                  className="flex items-center justify-between rounded-[2px] px-3 py-2 odd:bg-chip"
+                  className="flex items-center justify-between rounded-lg px-3 py-2 odd:bg-chip"
                 >
-                  <span className="rounded-[2px] bg-chip px-1.5 py-0.5 font-mono text-xs text-ink">
+                  <span className="rounded-lg bg-chip px-1.5 py-0.5 font-mono text-xs text-ink">
                     {symbol}
                   </span>
                   <span className="font-mono text-sm text-label">{qty}</span>

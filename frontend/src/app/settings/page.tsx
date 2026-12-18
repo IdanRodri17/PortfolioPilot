@@ -43,6 +43,8 @@ import type {
 
 import { useUserId } from "@/lib/useUserId";
 import { AppNav } from "@/components/AppNav";
+import { PushSettingsCard } from "@/components/PushSettingsCard";
+import { WEEKDAYS_HE } from "@/lib/he";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -62,7 +64,7 @@ const TIMEZONES = [
   "Australia/Sydney",
 ];
 
-const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const WEEKDAYS = WEEKDAYS_HE;
 
 // ─── helpers ───────────────────────────────────────────────────────────────
 
@@ -210,7 +212,7 @@ export default function SettingsPage() {
     try {
       const saved = await putDeliveryPreferences(userId!, form);
       setView((v) => (v ? { ...v, preference: saved } : v));
-      setSaveMsg({ ok: true, text: "Settings saved" });
+      setSaveMsg({ ok: true, text: "ההגדרות נשמרו" });
       setTimeout(() => setSaveMsg(null), 3000);
     } catch (e) {
       setSaveMsg({ ok: false, text: errMsg(e) });
@@ -251,7 +253,7 @@ export default function SettingsPage() {
     setLanguageMsg(null);
     try {
       await setReportLanguage(userId!, language);
-      setLanguageMsg({ ok: true, text: "Saved" });
+      setLanguageMsg({ ok: true, text: "נשמר" });
       setTimeout(() => setLanguageMsg(null), 3000);
     } catch (e) {
       setView((v) => (v ? { ...v, language: previous } : v));
@@ -270,9 +272,9 @@ export default function SettingsPage() {
       const data = await res.json();
       const channels = (data.channels ?? {}) as Record<string, string>;
       const parts = Object.entries(channels).map(([ch, s]) => `${ch}: ${s}`);
-      setRunNowMsg(parts.length ? parts.join(" · ") : "No channels enabled");
+      setRunNowMsg(parts.length ? parts.join(" · ") : "לא הופעל אף ערוץ");
     } catch (e) {
-      setRunNowMsg("Error: " + errMsg(e));
+      setRunNowMsg("שגיאה: " + errMsg(e));
     } finally {
       setRunningNow(false);
       setTimeout(() => setRunNowMsg(null), 6000);
@@ -284,7 +286,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <main className="min-h-screen bg-backdrop flex items-center justify-center">
-        <p className="text-faint text-sm animate-pulse">Loading settings…</p>
+        <p className="text-faint text-sm animate-pulse">טוען הגדרות…</p>
       </main>
     );
   }
@@ -299,12 +301,12 @@ export default function SettingsPage() {
         <div className="mb-8">
           <AppNav />
           <h1 className="mt-3 font-serif font-medium tracking-[-0.02em] text-3xl sm:text-4xl">
-            Delivery settings
+            הגדרות
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Configure how and when PortfolioPilot sends your daily report.{" "}
+            מתי ואיך לשלוח לכם עדכונים, ובאיזו שפה.{" "}
             <Link href="/memory" className="text-forest hover:text-forest-deep">
-              What PortfolioPilot remembers
+              מה אני זוכר עליכם
             </Link>
           </p>
         </div>
@@ -312,16 +314,16 @@ export default function SettingsPage() {
         <div className="space-y-4">
 
           {/* ── 1. Enabled toggle ─────────────────────────────────────── */}
-          <section className="rounded-[4px] border border-line bg-card p-5">
+          <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-medium">
-                  {form.enabled ? "Schedule active" : "Schedule paused"}
+                  {form.enabled ? "שליחה אוטומטית פעילה" : "שליחה אוטומטית מושהית"}
                 </p>
                 <p className="mt-0.5 text-xs text-muted">
                   {form.enabled
-                    ? "Reports will be sent automatically on your schedule."
-                    : "Automatic delivery is paused. You can still send manually."}
+                    ? "העדכונים יישלחו לבד לפי הלוח שקבעתם."
+                    : "השליחה האוטומטית מושהית. עדיין אפשר לשלוח ידנית."}
                 </p>
               </div>
               <button
@@ -338,17 +340,20 @@ export default function SettingsPage() {
                   className={[
                     "pointer-events-none inline-block h-5 w-5 rounded-full bg-paper shadow",
                     "transition duration-200",
-                    form.enabled ? "translate-x-5" : "translate-x-0",
+                    form.enabled ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0",
                   ].join(" ")}
                 />
               </button>
             </div>
           </section>
 
+          {/* ── V51: notifications on this device ─────────────────────── */}
+          <PushSettingsCard />
+
           {/* ── 2. Channels ───────────────────────────────────────────── */}
-          <section className="rounded-[4px] border border-line bg-card p-5">
-            <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
-              Channels
+          <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
+            <h2 className="mb-4 font-serif text-base font-semibold text-ink">
+              ערוצים
             </h2>
             <div className="space-y-5">
 
@@ -360,7 +365,7 @@ export default function SettingsPage() {
                   checked={form.deliver_email}
                   disabled={!view?.email_set}
                   onChange={(e) => patch("deliver_email", e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded accent-[#2f5d45]
+                  className="mt-0.5 h-4 w-4 rounded
                     disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 />
                 <div>
@@ -368,11 +373,11 @@ export default function SettingsPage() {
                     htmlFor="deliver_email"
                     className={`text-sm leading-none ${view?.email_set ? "text-ink" : "text-faint cursor-not-allowed"}`}
                   >
-                    Email
+                    אימייל
                   </label>
                   {!view?.email_set && (
                     <p className="mt-1 text-xs text-ochre">
-                      No email address on file — add one to your user profile first.
+                      אין כתובת אימייל בחשבון. צריך להוסיף אחת קודם.
                     </p>
                   )}
                 </div>
@@ -386,7 +391,7 @@ export default function SettingsPage() {
                   checked={form.deliver_telegram}
                   disabled={!view?.telegram_connected}
                   onChange={(e) => patch("deliver_telegram", e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded accent-[#2f5d45]
+                  className="mt-0.5 h-4 w-4 rounded
                     disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 />
                 <div className="flex-1">
@@ -397,58 +402,58 @@ export default function SettingsPage() {
                     Telegram
                   </label>
                   {view?.telegram_connected ? (
-                    <p className="mt-1 text-xs text-forest">Bot connected ✓</p>
+                    <p className="mt-1 text-xs text-forest">הבוט מחובר ✓</p>
                   ) : (
                     <div className="mt-2 space-y-2">
                       {linkCode === null ? (
                         <>
                           <p className="text-xs text-muted">
-                            Get a one-time code, send it to your bot, then connect.
+                            מקבלים קוד חד-פעמי, שולחים אותו לבוט, ואז מחברים.
                           </p>
                           <button
                             onClick={handleGetCode}
                             disabled={gettingCode}
-                            className="text-xs px-3 py-1.5 rounded-[2px] bg-inset
+                            className="text-xs px-3 py-1.5 rounded-lg bg-inset
                               border border-field text-ink
                               hover:border-forest hover:text-forest
                               transition-colors disabled:opacity-50"
                           >
-                            {gettingCode ? "Getting a code…" : "Get a code"}
+                            {gettingCode ? "מביא קוד…" : "קבלת קוד"}
                           </button>
                         </>
                       ) : (
                         <>
                           <p className="text-xs text-muted">
-                            Send this to your bot in Telegram
+                            שלחו את זה לבוט בטלגרם
                             {linkCode.bot_link ? (
                               <>
-                                {" "}(or{" "}
+                                {" "}(או{" "}
                                 <a
                                   href={linkCode.bot_link}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="text-forest underline"
                                 >
-                                  open the bot
+                                  פתחו את הבוט
                                 </a>
                                 )
                               </>
                             ) : null}
-                            , then click Connect. The code works once, for 10 minutes.
+                            , ואז לחצו “חיבור טלגרם”. הקוד עובד פעם אחת, למשך 10 דקות.
                           </p>
-                          <code className="inline-block rounded-[2px] bg-inset px-2 py-1 text-sm text-ink">
+                          <code className="inline-block rounded-lg bg-inset px-2 py-1 text-sm text-ink">
                             /start {linkCode.code}
                           </code>
                           <div className="flex gap-2">
                             <button
                               onClick={handleConnect}
                               disabled={connecting}
-                              className="text-xs px-3 py-1.5 rounded-[2px] bg-inset
+                              className="text-xs px-3 py-1.5 rounded-lg bg-inset
                                 border border-field text-ink
                                 hover:border-forest hover:text-forest
                                 transition-colors disabled:opacity-50"
                             >
-                              {connecting ? "Connecting…" : "Connect Telegram"}
+                              {connecting ? "מחבר…" : "חיבור טלגרם"}
                             </button>
                             <button
                               onClick={handleGetCode}
@@ -456,7 +461,7 @@ export default function SettingsPage() {
                               className="text-xs px-3 py-1.5 text-muted hover:text-ink
                                 transition-colors disabled:opacity-50"
                             >
-                              New code
+                              קוד חדש
                             </button>
                           </div>
                         </>
@@ -472,26 +477,26 @@ export default function SettingsPage() {
           </section>
 
           {/* ── 2b. Language (V29) ─────────────────────────────────────── */}
-          <section className="rounded-[4px] border border-line bg-card p-5">
-            <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
-              Language
+          <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
+            <h2 className="mb-4 font-serif text-base font-semibold text-ink">
+              שפה
             </h2>
             <label htmlFor="report_language" className="block text-xs text-label mb-1.5">
-              Report and delivery language
+              שפת הדוחות וההודעות
             </label>
             <select
               id="report_language"
               value={view?.language ?? "en"}
               onChange={(e) => handleLanguageChange(e.target.value as ReportLanguage)}
-              className="w-full rounded-[3px] bg-card border border-field
+              className="w-full rounded-xl bg-card border border-field
                 px-3 py-2 text-sm text-ink
                 focus:outline-none focus:border-forest transition-colors"
             >
-              <option value="en">English</option>
+              <option value="en">אנגלית</option>
               <option value="he">עברית</option>
             </select>
             <p className="mt-1.5 text-xs text-muted">
-              Applies to the next report. Tickers and numbers stay as they are.
+              חל מהדוח הבא. סימולים ומספרים נשארים כמו שהם.
             </p>
             {languageMsg && (
               <p
@@ -504,27 +509,27 @@ export default function SettingsPage() {
 
           {/* ── 3. Timing (only when schedule is active) ──────────────── */}
           {form.enabled && (
-            <section className="rounded-[4px] border border-line bg-card p-5">
-              <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
-                Timing
+            <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
+              <h2 className="mb-4 font-serif text-base font-semibold text-ink">
+                תזמון
               </h2>
               <div className="space-y-4">
 
                 {/* Cadence */}
                 <div>
                   <label className="block text-xs text-label mb-1.5">
-                    Cadence
+                    תדירות
                   </label>
                   <select
                     value={form.cadence}
                     onChange={(e) => handleCadenceChange(e.target.value as Cadence)}
-                    className="w-full rounded-[3px] bg-card border border-field
+                    className="w-full rounded-xl bg-card border border-field
                       px-3 py-2 text-sm text-ink
                       focus:outline-none focus:border-forest transition-colors"
                   >
-                    <option value="daily">Daily</option>
-                    <option value="every_n_days">Every N days</option>
-                    <option value="weekly">Weekly</option>
+                    <option value="daily">כל יום</option>
+                    <option value="every_n_days">כל כמה ימים</option>
+                    <option value="weekly">פעם בשבוע</option>
                   </select>
                 </div>
 
@@ -532,7 +537,7 @@ export default function SettingsPage() {
                 {form.cadence === "every_n_days" && (
                   <div>
                     <label className="block text-xs text-label mb-1.5">
-                      Send every how many days?
+                      כל כמה ימים לשלוח?
                     </label>
                     <input
                       type="number"
@@ -541,7 +546,7 @@ export default function SettingsPage() {
                       onChange={(e) =>
                         patch("interval_days", Math.max(2, parseInt(e.target.value) || 2))
                       }
-                      className="w-24 rounded-[3px] bg-card border border-field
+                      className="w-24 rounded-xl bg-card border border-field
                         px-3 py-2 text-sm text-ink
                         focus:outline-none focus:border-forest transition-colors"
                     />
@@ -552,12 +557,12 @@ export default function SettingsPage() {
                 {form.cadence === "weekly" && (
                   <div>
                     <label className="block text-xs text-label mb-1.5">
-                      Day of week
+                      יום בשבוע
                     </label>
                     <select
                       value={form.weekday ?? 0}
                       onChange={(e) => patch("weekday", parseInt(e.target.value))}
-                      className="w-full rounded-[3px] bg-card border border-field
+                      className="w-full rounded-xl bg-card border border-field
                         px-3 py-2 text-sm text-ink
                         focus:outline-none focus:border-forest transition-colors"
                     >
@@ -573,13 +578,13 @@ export default function SettingsPage() {
                 {/* Send time */}
                 <div>
                   <label className="block text-xs text-label mb-1.5">
-                    Send time (local)
+                    שעת שליחה
                   </label>
                   <input
                     type="time"
                     value={form.send_time_local}
                     onChange={(e) => patch("send_time_local", e.target.value)}
-                    className="rounded-[3px] bg-card border border-field
+                    className="rounded-xl bg-card border border-field
                       px-3 py-2 text-sm text-ink
                       focus:outline-none focus:border-forest transition-colors"
                   />
@@ -588,12 +593,12 @@ export default function SettingsPage() {
                 {/* Timezone */}
                 <div>
                   <label className="block text-xs text-label mb-1.5">
-                    Timezone
+                    אזור זמן
                   </label>
                   <select
                     value={form.timezone}
                     onChange={(e) => patch("timezone", e.target.value)}
-                    className="w-full rounded-[3px] bg-card border border-field
+                    className="w-full rounded-xl bg-card border border-field
                       px-3 py-2 text-sm text-ink
                       focus:outline-none focus:border-forest transition-colors"
                   >
@@ -610,18 +615,18 @@ export default function SettingsPage() {
 
           {/* ── 3b. Delivery content (V23) ────────────────────────────── */}
           {form.enabled && (
-            <section className="rounded-xl border border-line bg-card p-5">
-              <h2 className="mb-1 text-xs font-medium uppercase tracking-widest text-faint">
-                What to send
+            <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
+              <h2 className="mb-1 font-serif text-base font-semibold text-ink">
+                מה לשלוח
               </h2>
               <p className="mb-4 text-xs text-faint">
-                Choose what each scheduled message contains.
+                מה יהיה בכל הודעה מתוזמנת.
               </p>
               {(form.digest_mode === "full" || form.digest_mode === "changes_only") && (
-                <p className="mb-3 rounded-[3px] bg-wash-neg px-3 py-2 text-xs text-terracotta">
-                  You&apos;re on an older mode (
-                  {form.digest_mode === "full" ? "full report" : "what's changed"}) that
-                  is no longer offered. Pick one below and save.
+                <p className="mb-3 rounded-xl bg-wash-neg px-3 py-2 text-xs text-terracotta">
+                  אתם על מצב ישן (
+                  {form.digest_mode === "full" ? "דוח מלא" : "רק שינויים"}) שכבר לא קיים.
+                  בחרו אחד מהמצבים למטה ושמרו.
                 </p>
               )}
               <div className="grid gap-2 sm:grid-cols-2">
@@ -629,13 +634,13 @@ export default function SettingsPage() {
                   [
                     {
                       v: "pulse_brief",
-                      t: "Daily pulse + weekly brief",
-                      d: "A short note on trading days, a fuller brief once a week and a monthly summary on the 1st.",
+                      t: "עדכון יומי קצר + סיכום שבועי",
+                      d: "הודעה קצרה בימי מסחר, סיכום מלא יותר פעם בשבוע, וסיכום חודשי ב-1 לחודש.",
                     },
                     {
                       v: "monthly",
-                      t: "Monthly summary only",
-                      d: "One message on the 1st: the month for the portfolio and the household's money.",
+                      t: "רק סיכום חודשי",
+                      d: "הודעה אחת ב-1 לחודש: איך היה החודש בתיק ובכסף של הבית.",
                     },
                   ] as const
                 ).map((opt) => (
@@ -645,7 +650,7 @@ export default function SettingsPage() {
                       patch("digest_mode", opt.v);
                       setPulsePreview(null);
                     }}
-                    className={`rounded-[4px] border p-3 text-left transition-colors ${
+                    className={`rounded-2xl border p-3 text-start transition-colors ${
                       form.digest_mode === opt.v
                         ? "border-forest bg-wash-pos"
                         : "border-line bg-paper hover:bg-inset"
@@ -660,17 +665,16 @@ export default function SettingsPage() {
               {form.digest_mode === "pulse_brief" && (
                 <div className="mt-4 space-y-3 border-t border-line pt-4">
                   <p className="text-xs text-muted">
-                    The pulse goes out Tuesday to Saturday at your send time (after each
-                    US trading day; nothing on a quiet day). The brief replaces it on the
-                    day you pick, and the monthly summary replaces both on the 1st of the
-                    month. The frequency setting above is ignored in this mode.
+                    העדכון היומי יוצא משלישי עד שבת בשעה שבחרתם (אחרי כל יום מסחר בארה״ב;
+                    ביום שקט לא נשלח כלום). ביום שתבחרו נשלח במקומו סיכום שבועי, וב-1 לחודש
+                    נשלח במקום שניהם סיכום חודשי. במצב הזה התדירות שלמעלה לא משנה.
                   </p>
                   <label className="flex items-center gap-2 text-sm text-ink">
-                    Weekly brief on
+                    הסיכום השבועי ביום
                     <select
                       value={form.brief_weekday ?? 6}
                       onChange={(e) => patch("brief_weekday", parseInt(e.target.value))}
-                      className="rounded-[2px] border border-line bg-paper px-2 py-1 text-sm"
+                      className="rounded-lg border border-line bg-paper px-2 py-1 text-sm"
                     >
                       {WEEKDAYS.map((d, i) => (
                         <option key={d} value={i}>
@@ -685,15 +689,15 @@ export default function SettingsPage() {
                         key={k}
                         onClick={() => handlePreviewPulseBrief(k)}
                         disabled={pulsePreviewing !== null}
-                        className="rounded-[2px] border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
+                        className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
                       >
                         {pulsePreviewing === k
-                          ? "Building…"
+                          ? "מכין…"
                           : k === "pulse"
-                            ? "Preview today's pulse"
+                            ? "איך ייראה העדכון היומי"
                             : k === "brief"
-                              ? "Preview the weekly brief"
-                              : "Preview the monthly summary"}
+                              ? "איך ייראה הסיכום השבועי"
+                              : "איך ייראה הסיכום החודשי"}
                       </button>
                     ))}
                   </div>
@@ -703,7 +707,7 @@ export default function SettingsPage() {
                     ) : (
                       <pre
                         dir="auto"
-                        className="whitespace-pre-wrap rounded-[4px] bg-inset p-3 font-sans text-sm text-ink"
+                        className="whitespace-pre-wrap rounded-2xl bg-inset p-3 font-sans text-sm text-ink"
                       >
                         {pulsePreview.text}
                       </pre>
@@ -714,17 +718,15 @@ export default function SettingsPage() {
               {form.digest_mode === "monthly" && (
                 <div className="mt-4 space-y-3 border-t border-line pt-4">
                   <p className="text-xs text-muted">
-                    One message on the 1st of each month at your send time: how the
-                    portfolio did over the month (in shekels too), the household&apos;s
-                    total money and what&apos;s coming up. The frequency setting above is
-                    ignored in this mode.
+                    הודעה אחת ב-1 לכל חודש בשעה שבחרתם: איך התיק עשה בחודש (גם בשקלים),
+                    כמה כסף יש לבית בסך הכל, ומה מתקרב. במצב הזה התדירות שלמעלה לא משנה.
                   </p>
                   <button
                     onClick={() => handlePreviewPulseBrief("monthly")}
                     disabled={pulsePreviewing !== null}
-                    className="rounded-[2px] border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
+                    className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
                   >
-                    {pulsePreviewing === "monthly" ? "Building…" : "Preview the monthly summary"}
+                    {pulsePreviewing === "monthly" ? "מכין…" : "איך ייראה הסיכום החודשי"}
                   </button>
                   {pulsePreview &&
                     ("error" in pulsePreview ? (
@@ -732,7 +734,7 @@ export default function SettingsPage() {
                     ) : (
                       <pre
                         dir="auto"
-                        className="whitespace-pre-wrap rounded-[4px] bg-inset p-3 font-sans text-sm text-ink"
+                        className="whitespace-pre-wrap rounded-2xl bg-inset p-3 font-sans text-sm text-ink"
                       >
                         {pulsePreview.text}
                       </pre>
@@ -743,15 +745,15 @@ export default function SettingsPage() {
           )}
 
           {/* ── 4. Threshold alerts (V18) ─────────────────────────────── */}
-          <section className="rounded-[4px] border border-line bg-card p-5">
+          <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
             <div className="mb-4 flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">
-                  Threshold alerts
+                <h2 className="font-serif text-base font-semibold text-ink">
+                  התראות
                 </h2>
                 <p className="mt-1 text-xs text-muted">
-                  Get pinged when something happens — not just on your schedule.
-                  Each rule is off until you switch it on.
+                  הודעה כשקורה משהו, גם מחוץ ללוח הקבוע. כל כלל כבוי עד שמדליקים
+                  אותו.
                 </p>
               </div>
               <button
@@ -763,22 +765,22 @@ export default function SettingsPage() {
                 ].join(" ")}
                 role="switch"
                 aria-checked={form.alerts_enabled}
-                aria-label="Enable threshold alerts"
+                aria-label="הפעלת התראות"
               >
                 <span
                   className={[
                     "pointer-events-none inline-block h-5 w-5 rounded-full bg-paper shadow",
                     "transition duration-200",
-                    form.alerts_enabled ? "translate-x-5" : "translate-x-0",
+                    form.alerts_enabled ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0",
                   ].join(" ")}
                 />
               </button>
             </div>
 
             {form.alerts_enabled && !form.deliver_telegram && !form.deliver_email && (
-              <p className="mb-4 rounded-[3px] bg-ochre/10 px-3 py-2 text-xs text-ochre">
-                Turn on a channel above (Email or Telegram) — alerts are sent
-                through the same channels as your reports.
+              <p className="mb-4 rounded-xl bg-ochre/10 px-3 py-2 text-xs text-ochre">
+                צריך להדליק ערוץ למעלה (אימייל או טלגרם). ההתראות נשלחות באותם ערוצים
+                כמו העדכונים.
               </p>
             )}
 
@@ -790,10 +792,10 @@ export default function SettingsPage() {
                   id="rule_price"
                   checked={form.alert_price_move_pct != null}
                   onChange={(e) => toggleRule("alert_price_move_pct", e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#2f5d45] cursor-pointer"
+                  className="h-4 w-4 rounded cursor-pointer"
                 />
                 <label htmlFor="rule_price" className="flex-1 text-sm text-ink">
-                  Any holding moves by
+                  נכס כלשהו זז ביותר מ-
                 </label>
                 <input
                   type="number"
@@ -805,11 +807,11 @@ export default function SettingsPage() {
                     patch("alert_price_move_pct", parseFloat(e.target.value) || 0);
                     setPreview(null);
                   }}
-                  className="w-20 rounded-[3px] bg-card border border-field px-2.5 py-1.5
-                    text-sm text-ink text-right focus:outline-none focus:border-forest
+                  className="w-20 rounded-xl bg-card border border-field px-2.5 py-1.5
+                    text-sm text-ink text-end focus:outline-none focus:border-forest
                     disabled:opacity-40 disabled:cursor-not-allowed"
                 />
-                <span className="w-24 text-xs text-faint">% in 24h</span>
+                <span className="w-24 text-xs text-faint">% ב-24 שעות</span>
               </div>
 
               {/* Portfolio total move */}
@@ -819,10 +821,10 @@ export default function SettingsPage() {
                   id="rule_portfolio"
                   checked={form.alert_portfolio_move_pct != null}
                   onChange={(e) => toggleRule("alert_portfolio_move_pct", e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#2f5d45] cursor-pointer"
+                  className="h-4 w-4 rounded cursor-pointer"
                 />
                 <label htmlFor="rule_portfolio" className="flex-1 text-sm text-ink">
-                  Whole portfolio moves by
+                  התיק כולו זז ביותר מ-
                 </label>
                 <input
                   type="number"
@@ -834,11 +836,11 @@ export default function SettingsPage() {
                     patch("alert_portfolio_move_pct", parseFloat(e.target.value) || 0);
                     setPreview(null);
                   }}
-                  className="w-20 rounded-[3px] bg-card border border-field px-2.5 py-1.5
-                    text-sm text-ink text-right focus:outline-none focus:border-forest
+                  className="w-20 rounded-xl bg-card border border-field px-2.5 py-1.5
+                    text-sm text-ink text-end focus:outline-none focus:border-forest
                     disabled:opacity-40 disabled:cursor-not-allowed"
                 />
-                <span className="w-24 text-xs text-faint">% in 24h</span>
+                <span className="w-24 text-xs text-faint">% ב-24 שעות</span>
               </div>
 
               {/* Concentration */}
@@ -848,10 +850,10 @@ export default function SettingsPage() {
                   id="rule_conc"
                   checked={form.alert_concentration_pct != null}
                   onChange={(e) => toggleRule("alert_concentration_pct", e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#2f5d45] cursor-pointer"
+                  className="h-4 w-4 rounded cursor-pointer"
                 />
                 <label htmlFor="rule_conc" className="flex-1 text-sm text-ink">
-                  Any holding exceeds
+                  נכס כלשהו עולה על
                 </label>
                 <input
                   type="number"
@@ -867,17 +869,17 @@ export default function SettingsPage() {
                     );
                     setPreview(null);
                   }}
-                  className="w-20 rounded-[3px] bg-card border border-field px-2.5 py-1.5
-                    text-sm text-ink text-right focus:outline-none focus:border-forest
+                  className="w-20 rounded-xl bg-card border border-field px-2.5 py-1.5
+                    text-sm text-ink text-end focus:outline-none focus:border-forest
                     disabled:opacity-40 disabled:cursor-not-allowed"
                 />
-                <span className="w-24 text-xs text-faint">% of portfolio</span>
+                <span className="w-24 text-xs text-faint">% מהתיק</span>
               </div>
 
               {/* Cooldown */}
               <div className="flex items-center gap-3 border-t border-line pt-3">
                 <label htmlFor="cooldown" className="flex-1 text-sm text-muted">
-                  Don&apos;t repeat the same alert for
+                  לא לחזור על אותה התראה במשך
                 </label>
                 <input
                   id="cooldown"
@@ -891,10 +893,10 @@ export default function SettingsPage() {
                       Math.min(168, Math.max(1, parseInt(e.target.value) || 1)),
                     )
                   }
-                  className="w-20 rounded-[3px] bg-card border border-field px-2.5 py-1.5
-                    text-sm text-ink text-right focus:outline-none focus:border-forest"
+                  className="w-20 rounded-xl bg-card border border-field px-2.5 py-1.5
+                    text-sm text-ink text-end focus:outline-none focus:border-forest"
                 />
-                <span className="w-24 text-xs text-faint">hours</span>
+                <span className="w-24 text-xs text-faint">שעות</span>
               </div>
             </div>
 
@@ -904,14 +906,14 @@ export default function SettingsPage() {
                 <button
                   onClick={handlePreview}
                   disabled={previewing}
-                  className="text-xs px-3 py-1.5 rounded-[2px] bg-inset border border-field
+                  className="text-xs px-3 py-1.5 rounded-lg bg-inset border border-field
                     text-ink hover:border-forest hover:text-forest
                     transition-colors disabled:opacity-50"
                 >
-                  {previewing ? "Checking…" : "Preview alerts now"}
+                  {previewing ? "בודק…" : "בדיקה עכשיו"}
                 </button>
                 <span className="text-xs text-muted">
-                  Dry-run against live prices — uses your <em>saved</em> rules, never sends.
+                  בדיקה מול מחירים עדכניים לפי הכללים <em>השמורים</em>. לא נשלח כלום.
                 </span>
               </div>
 
@@ -920,19 +922,19 @@ export default function SettingsPage() {
                   {preview.skipped ? (
                     <p className="text-muted">
                       {preview.skipped === "no alert rules set"
-                        ? "No rules are switched on — tick a rule and Save, then preview."
+                        ? "אין כלל דולק. סמנו כלל, שמרו, ובדקו שוב."
                         : preview.skipped}
                     </p>
                   ) : preview.alerts.length === 0 ? (
                     <p className="text-forest">
-                      ✓ Nothing would fire right now — you&apos;re within all your thresholds.
+                      ✓ כרגע לא הייתה יוצאת אף התראה.
                     </p>
                   ) : (
                     <ul className="space-y-1.5">
                       {preview.alerts.map((a, i) => (
                         <li
                           key={i}
-                          className="rounded-[3px] bg-ochre/10 px-3 py-2 text-ochre"
+                          className="rounded-xl bg-ochre/10 px-3 py-2 text-ochre"
                         >
                           {a}
                         </li>
@@ -949,20 +951,20 @@ export default function SettingsPage() {
             <button
               onClick={handleSave}
               disabled={saving}
-              className="px-5 py-2 rounded-[2px] bg-forest hover:bg-forest-deep
-                text-paper text-sm font-medium transition-colors disabled:opacity-50"
+              className="px-5 py-2 rounded-lg bg-forest hover:bg-forest-deep
+                text-on-accent text-sm font-medium transition-colors disabled:opacity-50"
             >
-              {saving ? "Saving…" : "Save settings"}
+              {saving ? "שומר…" : "שמירת ההגדרות"}
             </button>
 
             <button
               onClick={handleRunNow}
               disabled={runningNow}
-              className="px-4 py-2 rounded-[2px] bg-inset hover:bg-chip
+              className="px-4 py-2 rounded-lg bg-inset hover:bg-chip
                 border border-field text-muted text-sm
                 transition-colors disabled:opacity-50"
             >
-              {runningNow ? "Sending…" : "Send now"}
+              {runningNow ? "שולח…" : "שליחה עכשיו"}
             </button>
 
             {saveMsg && (
@@ -977,7 +979,7 @@ export default function SettingsPage() {
 
           {/* Run-now result */}
           {runNowMsg && (
-            <p className="text-xs text-muted bg-card rounded-[3px]
+            <p className="text-xs text-muted bg-card rounded-xl
               px-4 py-2.5 border border-line">
               {runNowMsg}
             </p>

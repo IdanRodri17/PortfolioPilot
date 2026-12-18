@@ -32,6 +32,7 @@ import { AllocationDonut } from "@/components/AllocationDonut";
 import { SinceLastReport } from "@/components/SinceLastReport";
 import { AdviceReportCard } from "@/components/AdviceReportCard";
 import { ReportChat } from "@/components/ReportChat";
+import { SENTIMENT_LABEL } from "@/lib/he";
 import { displayMoney } from "@/lib/money";
 import { useBaseCurrency } from "@/lib/useBaseCurrency";
 import { getFxRate, shareReport } from "@/lib/api";
@@ -51,15 +52,15 @@ const ACTION_META: Record<
   RecommendationAction,
   { label: string; arrow: string; text: string }
 > = {
-  reduce: { label: "Reduce", arrow: "↓", text: "text-terracotta" },
-  increase: { label: "Increase", arrow: "↑", text: "text-forest" },
-  hold: { label: "Hold", arrow: "→", text: "text-label" },
+  reduce: { label: "הקטנה", arrow: "↓", text: "text-terracotta" },
+  increase: { label: "הגדלה", arrow: "↑", text: "text-forest" },
+  hold: { label: "החזקה", arrow: "→", text: "text-label" },
 };
 
 function confidenceMeta(value: number): { label: string; bar: string } {
-  if (value >= 0.7) return { label: "High", bar: "bg-forest" };
-  if (value >= 0.5) return { label: "Moderate", bar: "bg-ochre" };
-  return { label: "Low", bar: "bg-terracotta" };
+  if (value >= 0.7) return { label: "גבוה", bar: "bg-forest" };
+  if (value >= 0.5) return { label: "בינוני", bar: "bg-ochre" };
+  return { label: "נמוך", bar: "bg-terracotta" };
 }
 
 // Section heading — Spectral serif, per the Editorial type scale.
@@ -71,15 +72,15 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 
 function InsightCard({ insight }: { insight: MarketInsight }) {
   return (
-    <div className="rounded-[4px] border border-line bg-card p-4">
+    <div className="rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-4">
       <div className="mb-2 flex items-center gap-2">
-        <span className="rounded-[2px] bg-chip px-1.5 py-0.5 font-mono text-xs text-ink">
+        <span className="rounded-lg bg-chip px-1.5 py-0.5 font-mono text-xs text-ink">
           {insight.asset}
         </span>
         <span
           className={`rounded-full px-2 py-0.5 text-xs font-medium ${SENTIMENT_STYLES[insight.sentiment]}`}
         >
-          {insight.sentiment}
+          {SENTIMENT_LABEL[insight.sentiment] ?? insight.sentiment}
         </span>
       </div>
       <p className="text-sm leading-relaxed text-muted">{insight.summary}</p>
@@ -90,7 +91,7 @@ function InsightCard({ insight }: { insight: MarketInsight }) {
 function RecommendationRow({ rec }: { rec: RebalancingRecommendation }) {
   const meta = ACTION_META[rec.action];
   return (
-    <div className="flex items-start gap-3 rounded-[4px] border border-line bg-card p-3">
+    <div className="flex items-start gap-3 rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-3">
       <span className={`mt-0.5 font-serif text-lg font-medium ${meta.text}`}>
         {meta.arrow}
       </span>
@@ -112,31 +113,31 @@ const CONCENTRATION_META: Record<
   SectorConcentration["concentration"],
   { label: string; chip: string }
 > = {
-  high: { label: "High", chip: "border border-neg-line bg-wash-neg text-terracotta" },
-  moderate: { label: "Moderate", chip: "bg-ochre/10 text-ochre" },
-  low: { label: "Low", chip: "border border-pos-line bg-wash-pos text-forest" },
-  unknown: { label: "Unknown", chip: "bg-chip text-label" },
+  high: { label: "גבוה", chip: "border border-neg-line bg-wash-neg text-terracotta" },
+  moderate: { label: "בינוני", chip: "bg-ochre/10 text-ochre" },
+  low: { label: "נמוך", chip: "border border-pos-line bg-wash-pos text-forest" },
+  unknown: { label: "לא ידוע", chip: "bg-chip text-label" },
 };
 
-// Editorial green ramp (largest slice first); neutrals tail off for long lists.
+// Teal ramp (largest slice first); the kind colours tail off for long lists.
 const SECTOR_COLORS = [
-  "#2f5d45",
-  "#4a7a5c",
-  "#6e9a7e",
-  "#9dbca6",
-  "#c9d8cc",
-  "#a89e8e",
-  "#cdbfa0",
+  "#0f6e64",
+  "#139c8d",
+  "#4fb8a9",
+  "#8fd3c7",
+  "#c5e8e1",
+  "#6c5ce0",
+  "#e07b3a",
 ];
 
 function ConcentrationSection({ data }: { data: SectorConcentration }) {
   const meta = CONCENTRATION_META[data.concentration] ?? CONCENTRATION_META.unknown;
   const scorePct = Math.round(data.diversification_score * 100);
   return (
-    <section className="h-full rounded-[4px] border border-line bg-card p-5">
+    <section className="h-full rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-serif text-lg font-normal text-ink">
-          Sector concentration
+          ריכוזיות לפי ענף
         </h2>
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${meta.chip}`}>
           {meta.label}
@@ -167,16 +168,16 @@ function ConcentrationSection({ data }: { data: SectorConcentration }) {
               style={{ backgroundColor: SECTOR_COLORS[i % SECTOR_COLORS.length] }}
             />
             <span className="text-ink-soft">{s.sector}</span>
-            <span className="ml-auto font-mono text-xs text-faint">{s.pct}%</span>
+            <span className="ms-auto font-mono text-xs text-faint">{s.pct}%</span>
           </li>
         ))}
       </ul>
 
       <p className="mt-3 text-sm leading-relaxed text-muted">{data.note}</p>
       <p className="mt-1 text-xs text-faint">
-        Diversification score{" "}
+        ציון פיזור{" "}
         <span className="font-mono text-muted">{scorePct}/100</span> ·
-        educational, not financial advice.
+        לצורכי לימוד, לא ייעוץ השקעות.
       </p>
     </section>
   );
@@ -184,7 +185,7 @@ function ConcentrationSection({ data }: { data: SectorConcentration }) {
 
 // Toolbar button (Share / Export) — hairline, no glow.
 const toolBtn =
-  "rounded-[2px] border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:bg-inset";
+  "rounded-lg border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:bg-inset";
 
 export function FinalReportView({
   report,
@@ -269,7 +270,7 @@ export function FinalReportView({
     <div className="@container space-y-5">
       {/* Share / export (V15b) — hidden in the printed PDF */}
       <div className="no-print flex flex-wrap items-center justify-end gap-2">
-        <div className="inline-flex overflow-hidden rounded-[2px] border border-line text-xs">
+        <div className="inline-flex overflow-hidden rounded-lg border border-line text-xs">
           <button
             onClick={() => setBase("USD")}
             className={`px-2.5 py-1.5 transition-colors ${
@@ -278,28 +279,28 @@ export function FinalReportView({
                 : "text-muted hover:text-ink"
             }`}
           >
-            $ USD
+            $
           </button>
           <button
             onClick={() => setBase("ILS")}
             disabled={ilsPerUsd == null}
-            title={ilsPerUsd == null ? "Exchange rate unavailable" : "Show in shekels"}
+            title={ilsPerUsd == null ? "אין שער חליפין כרגע" : "הצגה בשקלים"}
             className={`px-2.5 py-1.5 transition-colors disabled:opacity-40 ${
               base === "ILS"
                 ? "bg-inset text-ink"
                 : "text-muted hover:text-ink"
             }`}
           >
-            ₪ ILS
+            ₪
           </button>
         </div>
         {reportId && (
           <button onClick={() => void shareLink()} className={toolBtn}>
-            {shareFailed ? "Couldn't share" : copied ? "Link copied" : "Share"}
+            {shareFailed ? "השיתוף נכשל" : copied ? "הקישור הועתק" : "שיתוף"}
           </button>
         )}
         <button onClick={() => window.print()} className={toolBtn}>
-          Export PDF
+          הורדה כ-PDF
         </button>
       </div>
 
@@ -307,11 +308,11 @@ export function FinalReportView({
       {diff && <SinceLastReport diff={diff} />}
 
       {/* Valuation header */}
-      <section className="rounded-[4px] border border-line bg-card p-5 sm:p-6">
+      <section className="rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">
-              Portfolio value
+            <p className="font-serif text-base font-semibold text-ink">
+              שווי התיק
             </p>
             <p className="mt-1.5 font-serif text-4xl font-medium tracking-[-0.02em] text-ink sm:text-5xl">
               {displayMoney(val.total_usd, base, ilsPerUsd)}
@@ -320,7 +321,7 @@ export function FinalReportView({
               className={`mt-1.5 text-sm font-semibold ${changePositive ? "text-forest" : "text-terracotta"}`}
             >
               {changePositive ? "▲" : "▼"} {formatPercent(val.change_24h_percent)}{" "}
-              <span className="font-normal text-faint">past 24h</span>
+              <span className="font-normal text-faint">ב-24 השעות האחרונות</span>
             </p>
             {/* Cost-basis total return (V20) — only when buy prices are set */}
             {val.total_gain_loss_usd != null && val.total_gain_loss_pct != null && (
@@ -332,13 +333,13 @@ export function FinalReportView({
                 <span className="font-mono font-normal">
                   ({displayMoney(val.total_gain_loss_usd, base, ilsPerUsd)})
                 </span>{" "}
-                <span className="font-normal text-faint">return on cost</span>
+                <span className="font-normal text-faint">תשואה מעלות הקנייה</span>
               </p>
             )}
             {/* Benchmark comparison (V24) — your 24h vs the market */}
             {val.benchmark_24h && val.benchmark_24h.length > 0 && (
               <p className="mt-1.5 text-xs text-faint">
-                vs{" "}
+                לעומת{" "}
                 {val.benchmark_24h.map((b, i) => (
                   <span key={b.symbol}>
                     {i > 0 && " · "}
@@ -354,8 +355,8 @@ export function FinalReportView({
             )}
           </div>
           <div className="min-w-[10rem]">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">
-              Confidence · {conf.label}
+            <p className="font-serif text-base font-semibold text-ink">
+              רמת ביטחון · {conf.label}
             </p>
             <div className="mt-2 flex items-center gap-2">
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
@@ -371,8 +372,8 @@ export function FinalReportView({
 
         {/* Value-weighted allocation (V10a) */}
         <div className="mt-5 border-t border-line pt-4">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
-            Allocation
+          <p className="mb-3 font-serif text-base font-semibold text-ink">
+            חלוקה
           </p>
           <AllocationDonut
             composition={report.portfolio_composition ?? []}
@@ -383,8 +384,8 @@ export function FinalReportView({
       </section>
 
       {/* Market insights — full width, multi-column card wall */}
-      <section className="rounded-[4px] border border-line bg-card p-5">
-        <SectionHeading>Market insights</SectionHeading>
+      <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
+        <SectionHeading>מה קורה בשוק</SectionHeading>
         <div className="grid gap-3 @xl:grid-cols-2 @4xl:grid-cols-3">
           {insights.map((insight) => (
             <InsightCard key={insight.asset} insight={insight} />
@@ -398,11 +399,11 @@ export function FinalReportView({
           <ConcentrationSection data={report.sector_concentration!} />
         )}
 
-        <section className="h-full rounded-[4px] border border-line bg-card p-5">
-          <SectionHeading>Rebalancing recommendations</SectionHeading>
+        <section className="h-full rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-5">
+          <SectionHeading>המלצות איזון</SectionHeading>
           {report.rebalancing_recommendations.length === 0 ? (
-            <p className="rounded-[4px] bg-wash-pos px-3 py-2 text-sm text-forest">
-              No changes needed — composition is within your risk profile.
+            <p className="rounded-2xl bg-wash-pos px-3 py-2 text-sm text-forest">
+              אין צורך לשנות. התיק מתאים לרמת הסיכון שבחרתם.
             </p>
           ) : (
             <div className="space-y-2">
@@ -418,15 +419,15 @@ export function FinalReportView({
       {adviceReview && <AdviceReportCard review={adviceReview} />}
 
       {/* Narrative — measure capped for readability even on a wide report */}
-      <section className="rounded-[4px] border border-line bg-card p-5">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint">
-          Summary
+      <section className="rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60">
+        <p className="mb-3 font-serif text-base font-semibold text-ink">
+          סיכום
         </p>
         <div className="space-y-3">
           {narrativeParagraphs.length === 0 && liveNarrative && (
             <p className="no-print text-sm italic leading-relaxed text-faint">
-              Writing summary
-              <span className="ml-0.5 animate-pulse text-forest">▋</span>
+              כותב סיכום
+              <span className="ms-0.5 animate-pulse text-forest">▋</span>
             </p>
           )}
           {narrativeParagraphs.map((p, i) =>
@@ -438,7 +439,7 @@ export function FinalReportView({
               >
                 {p}
                 {liveNarrative && narrativeParagraphs.length === 1 && (
-                  <span className="no-print ml-0.5 inline-block animate-pulse text-forest">
+                  <span className="no-print ms-0.5 inline-block animate-pulse text-forest">
                     ▋
                   </span>
                 )}
@@ -447,7 +448,7 @@ export function FinalReportView({
               <p key={i} dir="auto" className="text-sm leading-relaxed text-muted">
                 {p}
                 {liveNarrative && i === narrativeParagraphs.length - 1 && (
-                  <span className="no-print ml-0.5 inline-block animate-pulse text-forest">
+                  <span className="no-print ms-0.5 inline-block animate-pulse text-forest">
                     ▋
                   </span>
                 )}
