@@ -5,12 +5,21 @@ no network, LLM, or DB."""
 
 import math
 
+import pytest
+
+from app.graph.nodes import risk_agent as risk_agent_module
 from app.graph.nodes.risk_agent import (
     risk_agent,
     _compute_composition,
     _compute_pnl,
     _check_violations,
 )
+
+
+@pytest.fixture(autouse=True)
+def _no_sector_lookup(monkeypatch):
+    """risk_agent looks up which holdings are funds (V41); keep it offline."""
+    monkeypatch.setattr(risk_agent_module, "get_sector", lambda s: "Technology")
 
 
 def _md(price, change=0.0):

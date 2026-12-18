@@ -71,6 +71,18 @@ export default function ChildSavingsCard({ reloadKey, run }: { reloadKey: unknow
   if (data === null) return null;
   const { children, rules } = data;
 
+  // V41: no children yet: one quiet line instead of a whole card.
+  if (children.length === 0 && editing === null) {
+    return (
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm text-muted">
+        <span>חיסכון לכל ילד: עוד לא הוספתם ילדים.</span>
+        <button className="text-forest underline-offset-2 hover:underline" onClick={() => setEditing("new")}>
+          הוספת ילד
+        </button>
+      </p>
+    );
+  }
+
   return (
     <section className={SECTION}>
       <div className="mb-3 flex items-center justify-between">
@@ -81,16 +93,6 @@ export default function ChildSavingsCard({ reloadKey, run }: { reloadKey: unknow
           </button>
         )}
       </div>
-
-      {children.length === 0 && editing === null && (
-        <div className="space-y-1 text-sm text-muted">
-          <p>
-            ביטוח לאומי מפקיד {nis(rules.state_monthly_ils)} בחודש לכל ילד עד גיל 18, ואפשר להוסיף עוד{" "}
-            {nis(rules.parent_topup_ils)} מקצבת הילדים. כשיהיה ילד, אפשר להוסיף אותו כאן ואראה כמה יצטבר עד 18 ו-21,
-            אם כדאי להפעיל את התוספת ואם המסלול מתאים לגיל.
-          </p>
-        </div>
-      )}
 
       <div className="space-y-4">
         {children.map((c) =>

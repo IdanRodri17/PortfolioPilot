@@ -1,9 +1,7 @@
 "use client";
 
 /**
- * MemoryReviewModal — the HITL gate (V6).
- *
- * Target path: frontend/src/components/MemoryReviewModal.tsx
+ * MemoryReviewPanel — the HITL gate (V6; inline instead of a modal since V41).
  *
  * Triggered when the generate stream ends with `human_input_required`. Renders
  * the extractor's proposed memories as checkboxes; the indices the user keeps
@@ -13,24 +11,24 @@
  * Defaults every proposal checked — for an approval gate the lighter touch is
  * "review and uncheck what you don't want", not "opt in from nothing".
  *
- * Theme matches the rest of the app (per-container dark fintech, pattern #29):
- * emerald = keep/good, rose = reject, slate = neutral.
+ * Sits under the report rather than over it, so reading the report is never
+ * blocked by the approval step.
  */
 
 import { useState } from "react";
 import type { ProposedMemory } from "@/lib/types";
 
-interface MemoryReviewModalProps {
+interface MemoryReviewPanelProps {
   proposedMemories: ProposedMemory[];
   saving: boolean;
   onApprove: (approvedIndices: number[]) => void;
 }
 
-export function MemoryReviewModal({
+export function MemoryReviewPanel({
   proposedMemories,
   saving,
   onApprove,
-}: MemoryReviewModalProps) {
+}: MemoryReviewPanelProps) {
   const [checked, setChecked] = useState<boolean[]>(() =>
     proposedMemories.map(() => true),
   );
@@ -43,8 +41,8 @@ export function MemoryReviewModal({
   const allIndices = proposedMemories.map((_, i) => i);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-[4px] border border-line bg-paper p-5 text-ink shadow-2xl sm:p-6">
+    <section className="no-print rounded-[4px] border border-line bg-card p-5 text-ink">
+      <div className="max-w-2xl">
         <h2 className="font-serif text-lg font-medium tracking-tight text-ink">
           Review what PortfolioPilot learned
         </h2>
@@ -104,6 +102,6 @@ export function MemoryReviewModal({
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
