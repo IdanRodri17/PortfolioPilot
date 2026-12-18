@@ -16,8 +16,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useUserId } from "@/lib/useUserId";
+import { AppNav } from "@/components/AppNav";
 import ForgottenMoney from "@/components/finance/ForgottenMoney";
 import ChildSavingsCard from "@/components/ChildSavingsCard";
 import { TaxBenefits } from "./_tax/TaxBenefits"; // V40
@@ -165,6 +165,7 @@ export default function FinancePage() {
   return (
     <main dir="rtl" className="min-h-screen bg-backdrop text-ink">
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+        <AppNav />
         <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-serif text-2xl font-medium">הכסף של הבית</h1>
@@ -172,9 +173,6 @@ export default function FinancePage() {
               פנסיה, השתלמות, גמל, ביטוחים ותזכורות מס. הנתונים נשמרים רק אצלכם.
             </p>
           </div>
-          <Link href="/" className="text-sm text-label hover:text-ink">
-            ← חזרה לדשבורד
-          </Link>
         </header>
 
         {error && (
@@ -188,13 +186,15 @@ export default function FinancePage() {
           <p className="text-sm text-muted">טוען…</p>
         ) : (
           <>
-            <NetWorthCard reloadKey={h} />
-            <Goals reloadKey={h} run={run} />
-            <ChildSavingsCard reloadKey={h} run={run} />
-            <Totals h={h} memberFilter={memberFilter} setMemberFilter={setMemberFilter} />
+            {/* V41: what needs you first, then the money, then the paperwork. */}
             <Reminders h={h} memberName={memberName} run={run} />
             <Flags h={h} memberName={memberName} />
             <ForgottenMoney reloadKey={h} memberName={memberName} />
+            <InsuranceCheckCard reloadKey={h} />
+            <NetWorthCard reloadKey={h} />
+            <Totals h={h} memberFilter={memberFilter} setMemberFilter={setMemberFilter} />
+            <Goals reloadKey={h} run={run} />
+            <ChildSavingsCard reloadKey={h} run={run} />
             <Accounts
               rows={shown(h.accounts)}
               memberName={memberName}
@@ -207,12 +207,18 @@ export default function FinancePage() {
               onDelete={(id) => run(() => deletePolicy(id), "הפוליסה נמחקה")}
             />
             <DepositCheck reloadKey={h} />
-            <InsuranceCheckCard reloadKey={h} />
-            <ImportPanel members={h.members} run={run} />
-            <ManualAccount members={h.members} run={run} />
             <TaxYears h={h} run={run} />
             <TaxBenefits reloadKey={h} />
-            <MembersPanel h={h} run={run} />
+            <details className="group rounded-[4px] border border-line bg-card">
+              <summary className="cursor-pointer select-none px-5 py-4 font-serif text-lg font-medium text-ink">
+                הוספת נתונים ובני הבית
+              </summary>
+              <div className="space-y-6 px-1 pb-1 [&>section]:border-0">
+                <ImportPanel members={h.members} run={run} />
+                <ManualAccount members={h.members} run={run} />
+                <MembersPanel h={h} run={run} />
+              </div>
+            </details>
           </>
         )}
       </div>
@@ -546,6 +552,7 @@ function Totals({
   const kinds = Object.entries(s.by_kind).filter(([, v]) => (v ?? 0) > 0) as [SavingsKind, number][];
   return (
     <section className={SECTION}>
+      <h2 className={H2}>פנסיה, השתלמות וגמל</h2>
       <div className="mb-4 flex flex-wrap gap-2">
         <FilterChip active={memberFilter === "all"} onClick={() => setMemberFilter("all")}>
           כל הבית
