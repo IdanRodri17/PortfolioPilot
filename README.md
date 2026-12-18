@@ -288,6 +288,18 @@ December, and this year's National Insurance coordination (tax coordination
 doesn't replace it). Information only. Routes: `GET /api/finance/job-refunds`,
 `PUT /api/finance/job-refunds/{member_id}/{year}`.
 
+**Money sitting in the current account (V46).** The "כסף שיושב בעו״ש" card
+takes the current account balance, rough monthly outgoings, how many months to
+keep at hand (3 by default) and the account's own interest, and shows the money
+above that buffer with a rough yearly figure in a money-market fund after tax
+(Bank of Israel rate minus a 0.16% median fee, taxed at 25% on the whole gain,
+the most it can be) beside what the account pays (15% tax on deposit
+interest). It never names a fund. A half-yearly reminder goes out when at
+least 10,000 ₪ sits idle and the gap is 200 ₪ a year or more, and a quarterly
+one when the balance is older than 45 days. After a rate decision set
+`BOI_RATE_PCT` (default 3.25, November 2026). Routes: `GET`/`PUT
+/api/finance/cash`.
+
 ### Known limits
 
 The real column headers of both exports and the clearing house XML tags were

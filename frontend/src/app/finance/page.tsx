@@ -22,6 +22,7 @@ import ForgottenMoney from "@/components/finance/ForgottenMoney";
 import ChildSavingsCard from "@/components/ChildSavingsCard";
 import { TaxBenefits } from "./_tax/TaxBenefits"; // V40
 import JobRefunds from "@/components/finance/JobRefunds"; // V45
+import IdleCash from "@/components/finance/IdleCash"; // V46
 import InsuranceCheckCard from "@/components/InsuranceCheckCard";
 import MoneyNudges from "@/components/finance/MoneyNudges"; // V42
 import DepositCheck from "@/components/finance/DepositCheck"; // V43
@@ -210,6 +211,7 @@ export default function FinancePage() {
             />
             <DepositCheck reloadKey={h} />
             <FundFees reloadKey={h} />
+            <IdleCash reloadKey={h} />
             <InsuranceCheckCard reloadKey={h} />
             <ImportPanel members={h.members} run={run} />
             <ManualAccount members={h.members} run={run} />
