@@ -23,6 +23,7 @@ import ChildSavingsCard from "@/components/ChildSavingsCard";
 import { TaxBenefits } from "./_tax/TaxBenefits"; // V40
 import JobRefunds from "@/components/finance/JobRefunds"; // V45
 import IdleCash from "@/components/finance/IdleCash"; // V46
+import ReserveBenefits from "@/components/finance/ReserveBenefits"; // V47
 import InsuranceCheckCard from "@/components/InsuranceCheckCard";
 import MoneyNudges from "@/components/finance/MoneyNudges"; // V42
 import DepositCheck from "@/components/finance/DepositCheck"; // V43
@@ -217,6 +218,7 @@ export default function FinancePage() {
             <ManualAccount members={h.members} run={run} />
             <TaxYears h={h} run={run} />
             <TaxBenefits reloadKey={h} />
+            <ReserveBenefits reloadKey={h} />
             <JobRefunds reloadKey={h} />
             <MembersPanel h={h} run={run} />
           </>

@@ -39,6 +39,7 @@ import app.db.deposit_models  # V43: monthly pension deposit rows
 import app.db.fund_snapshot_models  # V44: fund fees + trailing returns
 import app.db.job_refund_models  # V45: refunds after a job change / two employers
 import app.db.cash_models  # V46: idle money in the current account
+import app.db.reserve_benefit_models  # V47: arnona / mortgage / housing for reservists
 import logging  # noqa: F401
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,7 @@ from app.api.deposits import router as deposits_router  # V43
 from app.api.fund_fees import router as fund_fees_router  # V44
 from app.api.job_refunds import router as job_refunds_router  # V45
 from app.api.cash import router as cash_router  # V46
+from app.api.reserve_benefits import router as reserve_benefits_router  # V47
 from app.finance.reminders import evaluate_finance_reminders_due  # V32
 from app.finance.fund_returns import evaluate_fund_returns_due  # V34
 from app.finance.child_fund_compare import evaluate_child_fund_compare_due  # V41
@@ -231,6 +233,7 @@ def create_app() -> FastAPI:
     app.include_router(fund_fees_router)  # V44
     app.include_router(job_refunds_router)  # V45
     app.include_router(cash_router)  # V46
+    app.include_router(reserve_benefits_router)  # V47
     app.include_router(delivery_router)
     app.include_router(telegram_router)
     app.include_router(deliveries_router)
