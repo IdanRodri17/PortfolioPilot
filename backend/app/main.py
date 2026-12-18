@@ -35,6 +35,7 @@ import app.db.forgotten_models  # V40: yearly unclaimed-money checks
 import app.db.child_models  # child savings table
 import app.db.tax_models  # V40: credit points, December checklist, reserve centre
 import app.db.insurance_check_models  # V40: health-fund facts for the overlap check
+import app.db.deposit_models  # V43: monthly pension deposit rows
 import logging  # noqa: F401
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,7 @@ from app.api.children import router as children_router  # child savings
 from app.api.tax_credits import router as tax_credits_router  # V40
 from app.api.insurance_check import router as insurance_check_router  # V40
 from app.api.nudges import router as nudges_router  # V42
+from app.api.deposits import router as deposits_router  # V43
 from app.finance.reminders import evaluate_finance_reminders_due  # V32
 from app.finance.fund_returns import evaluate_fund_returns_due  # V34
 from app.finance.child_fund_compare import evaluate_child_fund_compare_due  # V41
@@ -207,6 +209,7 @@ def create_app() -> FastAPI:
     app.include_router(tax_credits_router)  # V40
     app.include_router(insurance_check_router)  # V40
     app.include_router(nudges_router)  # V42
+    app.include_router(deposits_router)  # V43
     app.include_router(delivery_router)
     app.include_router(telegram_router)
     app.include_router(deliveries_router)

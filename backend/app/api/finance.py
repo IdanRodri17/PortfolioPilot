@@ -50,7 +50,7 @@ from app.db.finance_models import (
     SavingsGoal,
 )
 from app.db.models import User
-from app.finance import fund_returns, goals_store, logic, networth_store
+from app.finance import deposit_store, fund_returns, goals_store, logic, networth_store
 from app.finance.parsers import ImportFormatError, mask_ref, parse_upload, template_csv
 from app.schemas.finance import (
     AccountIn,
@@ -455,11 +455,13 @@ def _upsert_account(db: Session, member_id: int, a: AccountIn, source: str) -> t
     if created:
         row = SavingsAccount(member_id=member_id, provider=a.provider, account_ref=ref, kind=a.kind)
         db.add(row)
-    for f, v in a.model_dump(exclude={"account_ref", "provider", "source"}).items():
+    for f, v in a.model_dump(exclude={"account_ref", "provider", "source", "deposits"}).items():
         if v is not None or created:
             setattr(row, f, v)
     row.source = a.source or source
     db.flush()
+    if a.deposits:  # V43
+        deposit_store.replace_deposits(db, row.id, [d.model_dump() for d in a.deposits])
     if a.balance_ils is not None:
         as_of = a.balance_date or today_local()
         exists = (
@@ -535,7 +537,7 @@ def edit_account(
 ) -> dict:
     owner = _ctx(db, user_id)
     row = _row_or_404(db, SavingsAccount, account_id, owner)
-    for f, v in body.model_dump(exclude={"account_ref", "source"}).items():
+    for f, v in body.model_dump(exclude={"account_ref", "source", "deposits"}).items():
         setattr(row, f, v)
     if body.balance_ils is not None:
         as_of = body.balance_date or today_local()

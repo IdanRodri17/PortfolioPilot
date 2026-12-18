@@ -246,6 +246,18 @@ savings, forgotten money) goes through one engine (`app/finance/nudges.py`):
 Routes: `GET /api/finance/nudges`, `POST /api/finance/nudges/{snooze,dismiss,restore}`,
 `PUT /api/finance/nudges/settings`.
 
+**Missing pension deposits (V43).** The clearing-house XML lists every deposit
+since the start of the year (salary month, value date, who paid, amount,
+salary). The import keeps those rows per account (`pension_deposits`), and the
+finance page's "הפקדות לפנסיה" card and the reminders flag what's worth
+checking: a salary month with no deposit between months that had one, a month
+with only the employee's part, a month under 70% of usual when the salary
+didn't drop with it, deposits that stopped, and an employee share under 7%
+that leaves part of the 35% tax credit unused (2026 cap 8,148 ₪ a year). A
+salary month is checked only two months later, since the employer has until
+the 15th of the next month and the fund needs time to record it. The Excel
+export has no per-month rows, so this needs the XML. Route: `GET /api/finance/deposits`.
+
 ### Known limits
 
 The real column headers of both exports and the clearing house XML tags were

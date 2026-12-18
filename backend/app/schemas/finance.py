@@ -5,6 +5,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.schemas.deposits import DepositIn  # V43
+
 SavingsKind = Literal["pension", "hishtalmut", "gemel", "gemel_invest", "managers_insurance", "other"]
 PremiumPeriod = Literal["monthly", "annual", "one_time"]
 RefundStatus = Literal["not_started", "filed", "received", "not_needed"]
@@ -41,6 +43,8 @@ class AccountIn(BaseModel):
     opened_date: Optional[date] = None
     employer: Optional[str] = None
     source: Optional[str] = None
+    # V43: monthly deposit rows from the clearing-house XML (import only).
+    deposits: Optional[list[DepositIn]] = Field(default=None, max_length=600)
 
 
 class PolicyIn(BaseModel):
