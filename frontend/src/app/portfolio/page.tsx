@@ -398,7 +398,7 @@ export default function PortfolioEditorPage() {
                 </button>
                 <Link
                   href="/portfolio/import"
-                  className="rounded-lg border border-field bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest hover:text-forest"
+                  className="rounded-lg border border-field bg-inset min-h-10 px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-forest hover:text-forest"
                 >
                   ייבוא מקובץ
                 </Link>
@@ -471,7 +471,7 @@ function TaxEstimateCard({ userId }: { userId: string | null }) {
       <button
         onClick={run}
         disabled={busy || !userId}
-        className="rounded-lg border border-field bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
+        className="rounded-lg border border-field bg-inset min-h-10 px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-forest hover:text-forest disabled:opacity-50"
       >
         {busy ? "מחשב…" : est ? "לחשב שוב" : "לחשב את המס"}
       </button>

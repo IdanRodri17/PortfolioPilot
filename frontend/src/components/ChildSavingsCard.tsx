@@ -269,7 +269,7 @@ function FundCompareBlock({ fc, onRefresh }: { fc: FundCompare; onRefresh: () =>
     fc.status === "switch" ? "text-terracotta" : fc.status === "ok" ? "text-forest" : "text-muted";
   const w = fc.window_months;
   return (
-    <div className="mt-3 rounded-[3px] border border-line bg-inset/40 p-3 text-sm">
+    <div className="mt-3 rounded-xl border border-line bg-inset/40 p-3 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-xs text-faint">
           השוואת תשואות · קופה {fc.fund_id}

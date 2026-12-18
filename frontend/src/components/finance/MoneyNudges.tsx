@@ -20,10 +20,10 @@ import {
 } from "@/lib/nudgesApi";
 import type { CalendarEvent, Nudge, NudgesView } from "@/lib/nudgesApi";
 
-const SECTION = "rounded-[4px] border border-line bg-card p-5";
-const H2 = "mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-faint";
+const SECTION = "rounded-3xl bg-card shadow-card ring-1 ring-line/60 p-5";
+const H2 = "mb-3 font-serif text-base font-semibold text-ink";
 const BTN =
-  "rounded-[3px] border border-line bg-inset px-3 py-1.5 text-sm text-ink transition-colors hover:border-forest disabled:opacity-50";
+  "rounded-xl border border-line bg-inset min-h-10 px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-forest disabled:opacity-50";
 const LINK_BTN = "text-xs text-label underline-offset-2 hover:text-ink hover:underline disabled:opacity-50";
 
 const MONTHS = [
@@ -103,7 +103,7 @@ export default function MoneyNudges({
           <label className="flex items-center gap-1">
             עד
             <select
-              className="rounded-[3px] border border-line bg-inset px-1 py-0.5 text-xs text-ink"
+              className="rounded-xl border border-line bg-inset px-1 py-0.5 text-xs text-ink"
               value={data.weekly_cap}
               onChange={(e) => act("cap", () => setWeeklyCap(Number(e.target.value)))}
             >
@@ -120,7 +120,7 @@ export default function MoneyNudges({
           </button>
         </div>
       </div>
-      {err && <p className="mb-3 rounded-[3px] bg-wash-neg px-3 py-2 text-sm text-terracotta">{err}</p>}
+      {err && <p className="mb-3 rounded-xl bg-wash-neg px-3 py-2 text-sm text-terracotta">{err}</p>}
 
       {data.open.length === 0 ? (
         <p className="text-sm text-muted">אין כרגע משהו שמחכה לכם.</p>
@@ -187,8 +187,20 @@ function NudgeRow({
   const when = whenLabel(n);
   const urgent = n.days_left != null && n.days_left >= 0 && n.days_left <= 7;
   return (
-    <li className={`border-r-2 pr-3 ${urgent ? "border-terracotta" : "border-ochre"}`}>
-      <div className="text-sm font-medium">
+    <li className="flex gap-3">
+      <span
+        className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[13px] ${
+          urgent ? "bg-wash-neg text-terracotta" : "bg-violet-wash text-violet-ink"
+        }`}
+        aria-hidden
+      >
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </svg>
+      </span>
+      <div className="min-w-0 flex-1">
+      <div className="text-[15px] font-semibold">
         {n.title_he}
         {who && <span className="mr-2 text-xs text-faint">({who})</span>}
       </div>
@@ -209,6 +221,7 @@ function NudgeRow({
         <button className={LINK_BTN} disabled={busy} onClick={onDismiss}>
           טיפלנו / לא רלוונטי
         </button>
+      </div>
       </div>
     </li>
   );
