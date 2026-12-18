@@ -246,6 +246,84 @@ savings, forgotten money) goes through one engine (`app/finance/nudges.py`):
 Routes: `GET /api/finance/nudges`, `POST /api/finance/nudges/{snooze,dismiss,restore}`,
 `PUT /api/finance/nudges/settings`.
 
+**Missing pension deposits (V43).** The clearing-house XML lists every deposit
+since the start of the year (salary month, value date, who paid, amount,
+salary). The import keeps those rows per account (`pension_deposits`), and the
+finance page's "הפקדות לפנסיה" card and the reminders flag what's worth
+checking: a salary month with no deposit between months that had one, a month
+with only the employee's part, a month under 70% of usual when the salary
+didn't drop with it, deposits that stopped, and an employee share under 7%
+that leaves part of the 35% tax credit unused (2026 cap 8,148 ₪ a year). A
+salary month is checked only two months later, since the employer has until
+the 15th of the next month and the fund needs time to record it. The Excel
+export has no per-month rows, so this needs the XML. Route: `GET /api/finance/deposits`.
+
+**Fees beside returns (V44).** For every account with a fund number, the app
+reads the fund's newest month from Gemel-Net / Pension-Net / Bituach-Net
+(data.gov.il) and every fund in the same group that month
+(`FUND_CLASSIFICATION`, `SPECIALIZATION`, `SUB_SPECIALIZATION`): average fees
+(`AVG_ANNUAL_MANAGEMENT_FEE`, `AVG_DEPOSIT_FEE`) and trailing yearly returns
+(`AVG_ANNUAL_YIELD_TRAILING_3YRS` / `_5YRS`). The "דמי ניהול ותשואה מול קופות
+דומות" card sets the account's own fees (the fund's average when the file has
+none) beside the group's median, and the 5-year return after fees beside the
+median and the rank. It flags fees clearly above the median (with the yearly
+₪ cost of the gap) and a return after fees a point a year under the median in
+the bottom third. It never names another fund. Refetched about monthly
+(`fund_fees` job) or with "רענון נתונים". Check the source from your machine:
+`docker compose exec backend python -m app.finance.fund_fees check gemel <fund number>`.
+Routes: `GET /api/finance/fees`, `POST /api/finance/fees/refresh`.
+
+**Refunds after a job change or with two employers (V45).** The "החזרים אחרי
+החלפת עבודה או שני מעסיקים" card lists, per member, the past years worth
+checking. Income tax: the reasons from the tax-year facts (two employers
+without coordination, a job change, months without work, reserve credit
+points), when the year's 6-year window closes, and a form 135 document list to
+tick off. National Insurance, separate and not automatic: any year with two
+employers or more, 7 years back. Fill in the monthly salary at the main
+employer and from all employers; for 2026 a main salary under 7,703 ₪ or a
+total over 51,910 ₪ a month points to over-deduction (Kol Zchut, checked
+12/12/2026; other years' lines aren't stored). Reminders: one National
+Insurance refund note per year, the last call for the year closing this
+December, and this year's National Insurance coordination (tax coordination
+doesn't replace it). Information only. Routes: `GET /api/finance/job-refunds`,
+`PUT /api/finance/job-refunds/{member_id}/{year}`.
+
+**Money sitting in the current account (V46).** The "כסף שיושב בעו״ש" card
+takes the current account balance, rough monthly outgoings, how many months to
+keep at hand (3 by default) and the account's own interest, and shows the money
+above that buffer with a rough yearly figure in a money-market fund after tax
+(Bank of Israel rate minus a 0.16% median fee, taxed at 25% on the whole gain,
+the most it can be) beside what the account pays (15% tax on deposit
+interest). It never names a fund. A half-yearly reminder goes out when at
+least 10,000 ₪ sits idle and the gap is 200 ₪ a year or more, and a quarterly
+one when the balance is older than 45 days. After a rate decision set
+`BOI_RATE_PCT` (default 3.25, November 2026). Routes: `GET`/`PUT
+/api/finance/cash`.
+
+**Reserve-duty benefits outside the IDF grants (V47).** Under the reserve
+centre, "מילואים: ארנונה, משכנתא ודירה בהנחה" uses the reserve days already
+entered plus two facts (owns a home, registered for arnona) to show: up to 5%
+off arnona with an active reservist certificate, up to 25% on 100 m² for
+commanders (discretionary, apply to the municipality); the eligibility-loan
+top-up of up to 10% (80 days in six years, 60 for fighters; banks may differ);
+priority in the discounted-housing lotteries for 60+ order-8 days between
+7/10/2023 and 30/4/2026; and, with a child under 14, a spouse-days line to
+check with HR (confirmed for 2025 service only). One yearly arnona reminder
+until the request is marked. Sources: Kol Zchut, Bizportal (26/11/2026), Makor
+Rishon, checked 12/12/2026. Routes: `GET /api/finance/reserve-benefits`,
+`PUT /api/finance/reserve-benefits/{member_id}`.
+
+**Bank fee reform (V48).** The "עמלות בנק" card takes the monthly account fee,
+the debit card fee and rough actions a month (from the statement) and holds
+them against the Bank of Israel reform (circular ח-06-2851): a debit card at
+most 7 ₪ a month from 1/10/2026, and from 1/7/2027 one account fee of at most
+10 ₪ for up to 100 actions (5 ₪ for 0-2, plus up to 1 ₪ per action above 100).
+Before July 2027 it says how much the fee should drop and suggests asking the
+bank about a cheaper track; after, it flags a fee above the cap. Half-yearly
+reminders, and one in July-August 2027 to check the first statement. A
+household with no fees (ONE ZERO lists 0 ₪) gets nothing. Routes: `GET`/`PUT
+/api/finance/bank-fees`.
+
 ### Known limits
 
 The real column headers of both exports and the clearing house XML tags were

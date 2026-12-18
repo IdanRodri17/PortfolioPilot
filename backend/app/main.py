@@ -36,6 +36,12 @@ import app.db.child_models  # child savings table
 import app.db.tax_models  # V40: credit points, December checklist, reserve centre
 import app.db.insurance_check_models  # V40: health-fund facts for the overlap check
 import app.db.push_models  # V51: Web Push subscriptions
+import app.db.deposit_models  # V43: monthly pension deposit rows
+import app.db.fund_snapshot_models  # V44: fund fees + trailing returns
+import app.db.job_refund_models  # V45: refunds after a job change / two employers
+import app.db.cash_models  # V46: idle money in the current account
+import app.db.reserve_benefit_models  # V47: arnona / mortgage / housing for reservists
+import app.db.bank_fee_models  # V48: bank fee reform check
 import logging  # noqa: F401
 
 logger = logging.getLogger(__name__)
@@ -53,9 +59,16 @@ from app.api.children import router as children_router  # child savings
 from app.api.tax_credits import router as tax_credits_router  # V40
 from app.api.insurance_check import router as insurance_check_router  # V40
 from app.api.nudges import router as nudges_router  # V42
+from app.api.deposits import router as deposits_router  # V43
+from app.api.fund_fees import router as fund_fees_router  # V44
+from app.api.job_refunds import router as job_refunds_router  # V45
+from app.api.cash import router as cash_router  # V46
+from app.api.reserve_benefits import router as reserve_benefits_router  # V47
+from app.api.bank_fees import router as bank_fees_router  # V48
 from app.finance.reminders import evaluate_finance_reminders_due  # V32
 from app.finance.fund_returns import evaluate_fund_returns_due  # V34
 from app.finance.child_fund_compare import evaluate_child_fund_compare_due  # V41
+from app.finance.fund_fees import evaluate_fund_fees_due  # V44
 from app.graph.builder import set_checkpointer
 from app.observability.tracing import flush_tracing
 from app.api.delivery import router as delivery_router
@@ -153,6 +166,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         coalesce=True,
         next_run_time=datetime.now(timezone.utc) + timedelta(minutes=4),
     )
+    # V44: fees and trailing returns of each linked fund and its group.
+    # Refetched only when older than ~25 days.
+    scheduler.add_job(
+        evaluate_fund_fees_due,
+        "interval",
+        hours=6,
+        id="fund_fees",
+        max_instances=1,
+        coalesce=True,
+        next_run_time=datetime.now(timezone.utc) + timedelta(minutes=6),
+    )
     scheduler.start()
     logger.warning(
         "Delivery scheduler started: dispatch_due + alerts now, then every %d min",
@@ -209,6 +233,12 @@ def create_app() -> FastAPI:
     app.include_router(tax_credits_router)  # V40
     app.include_router(insurance_check_router)  # V40
     app.include_router(nudges_router)  # V42
+    app.include_router(deposits_router)  # V43
+    app.include_router(fund_fees_router)  # V44
+    app.include_router(job_refunds_router)  # V45
+    app.include_router(cash_router)  # V46
+    app.include_router(reserve_benefits_router)  # V47
+    app.include_router(bank_fees_router)  # V48
     app.include_router(delivery_router)
     app.include_router(telegram_router)
     app.include_router(deliveries_router)

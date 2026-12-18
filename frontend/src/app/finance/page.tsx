@@ -22,8 +22,14 @@ import { AppNav } from "@/components/AppNav";
 import ForgottenMoney from "@/components/finance/ForgottenMoney";
 import ChildSavingsCard from "@/components/ChildSavingsCard";
 import { TaxBenefits } from "./_tax/TaxBenefits"; // V40
+import JobRefunds from "@/components/finance/JobRefunds"; // V45
+import IdleCash from "@/components/finance/IdleCash"; // V46
+import ReserveBenefits from "@/components/finance/ReserveBenefits"; // V47
+import BankFees from "@/components/finance/BankFees"; // V48
 import InsuranceCheckCard from "@/components/InsuranceCheckCard";
 import MoneyNudges from "@/components/finance/MoneyNudges"; // V42
+import DepositCheck from "@/components/finance/DepositCheck"; // V43
+import FundFees from "@/components/finance/FundFees"; // V44
 import {
   addAccount,
   addGoal,
@@ -245,12 +251,18 @@ function FinancePageInner() {
               memberName={memberName}
               onDelete={(id) => run(() => deletePolicy(id), "הפוליסה נמחקה")}
             />
+            <DepositCheck reloadKey={h} />
+            <FundFees reloadKey={h} />
+            <IdleCash reloadKey={h} />
+            <BankFees reloadKey={h} />
             <ChildSavingsCard reloadKey={h} run={run} />
           </>
         ) : tab === "tax" ? (
           <>
             <TaxYears h={h} run={run} />
             <TaxBenefits reloadKey={h} />
+            <ReserveBenefits reloadKey={h} />
+            <JobRefunds reloadKey={h} />
           </>
         ) : (
           <>
@@ -1303,7 +1315,7 @@ function TaxYears({ h, run }: { h: Household; run: Run }) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className={H2 + " mb-0"}>מס: מה קרה בשנה</h2>
         <select className={INPUT} value={year} onChange={(e) => setYear(Number(e.target.value))}>
-          {[0, 1, 2, 3, 4, 5, 6].map((k) => (
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((k) => (
             <option key={k} value={thisYear - k}>
               {thisYear - k}
             </option>
