@@ -23,6 +23,7 @@ import ForgottenMoney from "@/components/finance/ForgottenMoney";
 import ChildSavingsCard from "@/components/ChildSavingsCard";
 import { TaxBenefits } from "./_tax/TaxBenefits"; // V40
 import InsuranceCheckCard from "@/components/InsuranceCheckCard";
+import MoneyNudges from "@/components/finance/MoneyNudges"; // V42
 import {
   addAccount,
   addGoal,
@@ -711,56 +712,26 @@ function Reminders({
   memberName: Map<number, string>;
   run: Run;
 }) {
+  // V42: every reminder source, snooze / close, and the money calendar.
   return (
-    <section className={SECTION}>
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className={H2 + " mb-0"}>מה מחכה לכם</h2>
-        <button
-          className={BTN}
-          onClick={() =>
-            run(async () => {
-              const r = await sendRemindersNow();
-              if (r.due === 0) throw new Error("אין כרגע תזכורת חדשה לשלוח (כל מה שפתוח כבר נשלח).");
-              const ok = Object.values(r.sent).some((ch) => Object.values(ch).includes("sent"));
-              if (!ok)
-                throw new Error(
-                  "לא נשלח כלום: צריך להפעיל טלגרם או מייל בהגדרות (Settings), ואז לנסות שוב.",
-                );
-            }, "נשלח בטלגרם או במייל לפי ההגדרות")
-          }
-        >
-          שלח עכשיו
-        </button>
-      </div>
-      {h.reminders.length === 0 ? (
-        <p className="text-sm text-muted">אין כרגע משהו שמחכה לכם.</p>
-      ) : (
-        <ul className="space-y-3">
-          {h.reminders.map((r) => (
-            <li key={r.key} className="flex gap-3">
-              <span
-                className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[13px] bg-wash-neg text-terracotta"
-                aria-hidden
-              >
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-                </svg>
-              </span>
-              <div className="min-w-0 flex-1">
-              <div className="text-[15px] font-semibold">
-                {r.title_he}
-                {r.member_id != null && (
-                  <span className="mr-2 text-xs text-faint">({memberName.get(r.member_id)})</span>
-                )}
-              </div>
-              <div className="mt-0.5 whitespace-pre-line text-sm text-muted">{r.body_he}</div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <MoneyNudges
+      reloadKey={h}
+      memberName={memberName}
+      onSendNow={() =>
+        run(async () => {
+          const r = await sendRemindersNow();
+          if (r.due === 0)
+            throw new Error(
+              "אין כרגע תזכורת חדשה לשלוח (מה שפתוח כבר נשלח, או שהגעתם למכסה השבועית).",
+            );
+          const ok = Object.values(r.sent).some((ch) => Object.values(ch).includes("sent"));
+          if (!ok)
+            throw new Error(
+              "לא נשלח כלום: צריך להפעיל טלגרם, מייל או התראות בטלפון בהגדרות, ואז לנסות שוב.",
+            );
+        }, "נשלח לפי ההגדרות: טלגרם, מייל או התראה בטלפון")
+      }
+    />
   );
 }
 

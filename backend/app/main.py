@@ -52,8 +52,10 @@ from app.api.forgotten import router as forgotten_router  # V40
 from app.api.children import router as children_router  # child savings
 from app.api.tax_credits import router as tax_credits_router  # V40
 from app.api.insurance_check import router as insurance_check_router  # V40
+from app.api.nudges import router as nudges_router  # V42
 from app.finance.reminders import evaluate_finance_reminders_due  # V32
 from app.finance.fund_returns import evaluate_fund_returns_due  # V34
+from app.finance.child_fund_compare import evaluate_child_fund_compare_due  # V41
 from app.graph.builder import set_checkpointer
 from app.observability.tracing import flush_tracing
 from app.api.delivery import router as delivery_router
@@ -140,6 +142,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         coalesce=True,
         next_run_time=datetime.now(timezone.utc) + timedelta(minutes=2),
     )
+    # V41: returns of every child-savings fund, for comparing a child's fund
+    # with its peers. Refetched only when older than ~25 days.
+    scheduler.add_job(
+        evaluate_child_fund_compare_due,
+        "interval",
+        hours=6,
+        id="child_fund_compare",
+        max_instances=1,
+        coalesce=True,
+        next_run_time=datetime.now(timezone.utc) + timedelta(minutes=4),
+    )
     scheduler.start()
     logger.warning(
         "Delivery scheduler started: dispatch_due + alerts now, then every %d min",
@@ -195,6 +208,7 @@ def create_app() -> FastAPI:
     app.include_router(children_router)  # child savings
     app.include_router(tax_credits_router)  # V40
     app.include_router(insurance_check_router)  # V40
+    app.include_router(nudges_router)  # V42
     app.include_router(delivery_router)
     app.include_router(telegram_router)
     app.include_router(deliveries_router)

@@ -17,6 +17,8 @@ class ChildIn(BaseModel):
     balance_ils: Optional[float] = Field(default=None, ge=0, le=10_000_000)
     balance_date: Optional[date] = None
     expected_return_pct: Optional[float] = Field(default=None, ge=-10, le=20)
+    fund_id: Optional[str] = Field(default=None, pattern=r"^\d{3,8}$")
+    compare_every_months: Literal[6, 12, 24] = 12
 
     @model_validator(mode="after")
     def _check(self) -> "ChildIn":
@@ -26,4 +28,6 @@ class ChildIn(BaseModel):
             raise ValueError("balance_date is before birth_date")
         if self.balance_ils is not None and self.balance_date is None:
             raise ValueError("balance_date is required with balance_ils")
+        if self.held_at == "bank":
+            self.fund_id = None  # a bank saving has no fund number and can't move
         return self

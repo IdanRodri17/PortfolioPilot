@@ -225,6 +225,27 @@ Sent through the channels already set in Settings, once per reminder key:
 
 "שלח עכשיו" on the page sends the open reminders immediately.
 
+**Nudge engine and money calendar (V42).** Every reminder source (the table
+above, the December tax checklist, reserve-duty forms, savings goals, child
+savings, forgotten money) goes through one engine (`app/finance/nudges.py`):
+
+- the finance page lists them nearest deadline first; each can be put off for a
+  week or a month (then it is sent again) or closed for good, and brought back;
+- at most 5 reminders by message in any 7 days (changeable on the page), but a
+  deadline within 7 days always goes out, and gets one last call 3 days before;
+- the daily pulse names deadlines in the next 3 days, the weekly brief the next
+  30 days and the monthly summary the next 45;
+- a money calendar (`app/finance/money_calendar.py`) adds the fixed dates of the
+  year that apply to the household, each with its official source: what closes on
+  Dec 31 (the 6-year tax refund window, the 7-year Bituach Leumi refund window,
+  amending the return from 5 years ago, deposits and donations), the bank's yearly
+  statement (Feb 28), the child savings yearly report (Mar 1), the pension annual
+  report (Mar 31) and quarterly reports, and the reservist household grant
+  (by the end of September and of December). Dates were checked on 12/12/2026.
+
+Routes: `GET /api/finance/nudges`, `POST /api/finance/nudges/{snooze,dismiss,restore}`,
+`PUT /api/finance/nudges/settings`.
+
 ### Known limits
 
 The real column headers of both exports and the clearing house XML tags were
