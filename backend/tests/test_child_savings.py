@@ -154,7 +154,9 @@ def test_schema_rules():
 @pytest.fixture
 def db():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine, tables=[User.__table__, fm.HouseholdMember.__table__, ChildSaving.__table__])
+    Base.metadata.create_all(
+        engine, tables=[User.__table__, fm.HouseholdMember.__table__, ChildSaving.__table__, fm.FundMonthlyReturn.__table__]
+    )
     s = sessionmaker(bind=engine, expire_on_commit=False)()
     s.add_all([User(id=u, name=u, risk_profile="balanced", watchlist=[]) for u in ("idan", "ravid", "stranger")])
     # Ravid's login is linked into Idan's household.

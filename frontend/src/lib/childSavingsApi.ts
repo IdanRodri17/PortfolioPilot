@@ -22,6 +22,44 @@ export interface ChildInput {
   balance_ils: number | null;
   balance_date: string | null;
   expected_return_pct: number | null;
+  fund_id: string | null;
+  compare_every_months: 6 | 12 | 24;
+}
+
+export interface FundAlternative {
+  fund_id: string;
+  fund_name: string | null;
+  yearly_pct: number;
+  y12_pct: number | null;
+  gap_pts: number;
+}
+
+export interface FundCompare {
+  fund_id: string;
+  fund_name: string | null;
+  status: "switch" | "consider" | "ok" | "no_data" | "not_child_fund" | "short_history" | "few_peers";
+  risk: string | null;
+  risk_label_he: string | null;
+  as_of: string | null;
+  own: Record<string, number | null> | null;
+  window_months: number | null;
+  group_size: number;
+  rank: number | null;
+  median_pct: number | null;
+  best_pct: number | null;
+  below_median_pts: number | null;
+  alternatives: FundAlternative[];
+  summary_he: string;
+  every_months: number;
+  next_check: string;
+}
+
+export interface ChildFundHit {
+  fund_id: string;
+  fund_name: string | null;
+  latest_period: string;
+  risk: string;
+  risk_label_he: string;
 }
 
 export interface ChildAlert {
@@ -71,6 +109,7 @@ export interface Child extends ChildInput {
   choices_at_18: ChildChoice[];
   alerts: ChildAlert[];
   milestones: ChildMilestone[];
+  fund_compare: FundCompare | null;
 }
 
 export interface ChildRules {
@@ -121,3 +160,7 @@ export const addChild = (body: ChildInput) =>
 export const updateChild = (id: number, body: ChildInput) =>
   call<Child>(`/${id}`, { method: "PUT", body: JSON.stringify(body) });
 export const deleteChild = (id: number) => call<void>(`/${id}`, { method: "DELETE" });
+export const searchChildFunds = (q: string) =>
+  call<{ funds: ChildFundHit[] }>(`/funds/search?q=${encodeURIComponent(q)}`);
+export const refreshChildFunds = () =>
+  call<{ funds: number; new_rows: number }>("/funds/refresh", { method: "POST" });

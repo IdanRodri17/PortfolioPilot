@@ -34,4 +34,9 @@ class ChildSaving(Base):
     balance_ils = Column(Float, nullable=True)
     balance_date = Column(Date, nullable=True)
     expected_return_pct = Column(Float, nullable=True)  # override of the track's assumption
+    # V41: the public fund number (Gemel-Net), to compare its returns with the
+    # other child-savings funds at the same risk level. Added to existing DBs by
+    # light_migrations.py.
+    fund_id = Column(String, nullable=True)
+    compare_every_months = Column(Integer, nullable=False, default=12, server_default="12")
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

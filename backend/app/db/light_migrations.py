@@ -67,6 +67,10 @@ _STATEMENTS = (
     "brief_weekday INTEGER NOT NULL DEFAULT 6",
     # ── V34: public fund number on savings accounts (links monthly returns) ──
     "ALTER TABLE savings_accounts ADD COLUMN IF NOT EXISTS fund_id VARCHAR",
+    # ── V41: fund number + comparison period on child savings ──
+    "ALTER TABLE child_savings ADD COLUMN IF NOT EXISTS fund_id VARCHAR",
+    "ALTER TABLE child_savings ADD COLUMN IF NOT EXISTS "
+    "compare_every_months INTEGER NOT NULL DEFAULT 12",
 )
 
 
