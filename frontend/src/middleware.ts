@@ -46,6 +46,7 @@ export const config = {
     // V51: the service worker, manifest and icons must load without a session
     // (the browser fetches them on its own, and an install would otherwise get
     // the login page instead).
-    "/((?!api/auth|api/token|login|r/|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/).*)",
+    // V54: /healthz is the Kubernetes probe; it must answer without a session.
+    "/((?!healthz|api/auth|api/token|login|r/|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/).*)",
   ],
 };

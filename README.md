@@ -90,13 +90,13 @@ Frontend → http://localhost:3000 · Backend → http://localhost:8000 · Postg
 
 ### 3. Create a login
 
-There is no sign-up page yet. Create a user with a bcrypt password hash:
+There is no sign-up page yet. Create a login from the command line (it asks for the password twice):
 
 ```bash
-docker compose exec backend python -c "import bcrypt; print(bcrypt.hashpw(b'YOUR_PASSWORD', bcrypt.gensalt()).decode())"
-docker compose exec postgres psql -U portfoliopilot -d portfoliopilot -c \
-  "INSERT INTO users (id, name, email, hashed_password, risk_profile) VALUES ('idan', 'Idan', 'you@example.com', '<hash>', 'balanced');"
+docker compose exec backend python -m app.tools.create_user --id idan --name "Idan" --email you@example.com
 ```
+
+`--reset-password` sets a new password for an existing login. Emails are stored in lower case.
 
 Then sign in at http://localhost:3000/login, add holdings on `/portfolio` and household files on `/finance`.
 
@@ -115,16 +115,14 @@ GitHub Actions (`.github/workflows/ci.yml`) runs both on every pull request and 
 
 ## Production images
 
-Both Dockerfiles have a `dev` target (used by `docker compose`) and a default `prod` target:
+Both Dockerfiles have a `dev` target (used by `docker compose`) and a default `prod` target. On every push to `main`, `.github/workflows/images.yml` builds both and pushes them to GHCR as `ghcr.io/<owner>/portfoliopilot-{backend,frontend}`, tagged with the commit SHA and `latest`. The frontend is built with `NEXT_PUBLIC_API_BASE_URL=/backend`: the browser calls the API on the same origin and the proxy strips `/backend`.
 
-```bash
-docker build -t portfoliopilot-backend ./backend
-docker build --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.your-domain -t portfoliopilot-frontend ./frontend
-```
+- Backend: uvicorn without reload, non-root, one process (the scheduler and the failed-login limiter live in it), `--proxy-headers` for a proxy in front. With `APP_ENV=production` it hides `/docs` and refuses to start with unsafe settings (short `AUTH_SECRET`, the dev database password, `CORS_ORIGINS=*`, an `http://` app address).
+- Frontend: `next build` with `output: "standalone"`, served by `node server.js` as a non-root user. Pass `AUTH_SECRET`, `INTERNAL_API_BASE_URL` and `AUTH_TRUST_HOST=true` at runtime.
+- Probes: backend `/api/health` (process up) and `/api/ready` (database answers), frontend `/healthz`.
+- Jobs: `python -m app.jobs migrate` sets up the database; `python -m app.jobs list` shows the scheduled jobs, each runnable once (for a Kubernetes CronJob). `SCHEDULER_ENABLED=false` and `MIGRATE_ON_STARTUP=false` turn the in-process versions off.
 
-- Backend: uvicorn without reload, non-root, one process (the scheduler lives in it), `--proxy-headers` for a reverse proxy in front.
-- Frontend: `next build` with `output: "standalone"`, served by `node server.js` as a non-root user. `NEXT_PUBLIC_API_BASE_URL` is baked in at build time; pass `AUTH_SECRET`, `INTERNAL_API_BASE_URL` and `AUTH_TRUST_HOST=true` at runtime.
-- CORS allows only `localhost:3000` today (`_ALLOWED_ORIGINS` in `backend/app/main.py`); add the real frontend origin before deploying.
+Deploying to Kubernetes (k3s): see [docs/DEPLOY-K8S.md](docs/DEPLOY-K8S.md) (Hebrew). The secrets to fill in are listed in `deploy/k8s/*.env.example`.
 
 ## Tracing (optional)
 
