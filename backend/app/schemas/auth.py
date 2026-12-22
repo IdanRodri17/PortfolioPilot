@@ -23,8 +23,9 @@ from pydantic import BaseModel, Field
 class AuthVerifyRequest(BaseModel):
     """Inbound payload for POST /api/auth/verify."""
 
-    email: str = Field(min_length=1, description="The user's login email.")
-    password: str = Field(min_length=1, description="The plaintext password to check.")
+    email: str = Field(min_length=1, max_length=320, description="The user's login email.")
+    # bcrypt only reads the first 72 bytes; the cap just keeps bodies small.
+    password: str = Field(min_length=1, max_length=256, description="The plaintext password to check.")
 
 
 class AuthVerifyResponse(BaseModel):

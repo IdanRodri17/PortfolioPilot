@@ -19,6 +19,8 @@
  *
  * Versioning:
  *   V8a: Credentials provider + JWT session carrying user_id.
+ *   V54: authorize() forwards the client IP (from the proxy's X-Forwarded-For) as
+ *        X-Client-IP, so the backend's failed-login limiter can count per IP.
  */
 
 import NextAuth from "next-auth";
@@ -54,15 +56,28 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
        * the user in; returning null fails the attempt (NextAuth surfaces a
        * generic CredentialsSignin error — it never reveals which field was wrong).
        */
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const email = credentials?.email as string | undefined;
         const password = credentials?.password as string | undefined;
         if (!email || !password) return null;
 
+        // The Ingress (Traefik) drops an X-Forwarded-For sent by an untrusted
+        // client and sets its own, so the first entry is the browser's IP. On
+        // k3s that needs the Traefik Service's externalTrafficPolicy: Local,
+        // or every request shows the node's IP (see docs/DEPLOY-K8S.md).
+        const clientIp = request?.headers
+          ?.get("x-forwarded-for")
+          ?.split(",")[0]
+          ?.trim()
+          .slice(0, 64);
+
         try {
           const res = await fetch(`${SERVER_API_BASE}/api/auth/verify`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              ...(clientIp ? { "X-Client-IP": clientIp } : {}),
+            },
             body: JSON.stringify({ email, password }),
           });
 

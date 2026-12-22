@@ -17,6 +17,7 @@ import warnings
 from functools import lru_cache
 
 from dotenv import load_dotenv
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Populate os.environ from .env before any Settings instantiation
@@ -38,6 +39,9 @@ class Settings(BaseSettings):
         V7: + TELEGRAM_BOT_TOKEN, RESEND_API_KEY, FROM_EMAIL, PUBLIC_APP_BASE_URL, DUE_CHECK_INTERVAL_MINUTES (delivery + scheduler).
         V27: + LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY / LANGFUSE_BASE_URL (optional tracing).
         V31: + OPENAI_MODEL_DIGEST (daily pulse / weekly brief writer).
+        V54: + APP_ENV, CORS_ORIGINS (deploy). APP_ENV=production turns the
+             API docs off and refuses to boot with a weak or missing
+             AUTH_SECRET or the dev database password.
     """
 
     model_config = SettingsConfigDict(
@@ -97,6 +101,49 @@ class Settings(BaseSettings):
     vapid_public_key: str | None = None
     vapid_private_key: str | None = None
     vapid_subject: str | None = None
+    # V54: deployment. "production" on the server (set it in the Deployment's
+    # env); anything else is development. Production hides /docs and /openapi.json
+    # and fails fast on unsafe secrets (see _check_production below).
+    app_env: str = "development"
+    # V54: browser origins allowed by CORS, comma-separated. In production the
+    # app and the API share one origin (the Ingress serves the API under /backend), so
+    # CORS is not needed there; this stays for local dev on :3000 -> :8000.
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    # V54, for Kubernetes. Both default to on, so docker compose and a single
+    # server keep working with no change.
+    # SCHEDULER_ENABLED=false: the web process does not run the recurring jobs;
+    # run them as CronJobs with `python -m app.jobs <name>` instead. Keep it on
+    # if you run the jobs nowhere else, or nothing gets sent.
+    scheduler_enabled: bool = True
+    # MIGRATE_ON_STARTUP=false: the web process does not create tables or patch
+    # columns at boot; run `python -m app.jobs migrate` as a Job first.
+    migrate_on_startup: bool = True
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() == "production"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @model_validator(mode="after")
+    def _check_production(self) -> "Settings":
+        """Refuse to boot a production server with secrets that are unsafe."""
+        if not self.is_production:
+            return self
+        problems: list[str] = []
+        if not self.auth_secret or len(self.auth_secret) < 32:
+            problems.append("AUTH_SECRET must be set and at least 32 characters")
+        if ":portfoliopilot@" in self.database_url:
+            problems.append("DATABASE_URL uses the dev password 'portfoliopilot'")
+        if "*" in self.cors_origin_list:
+            problems.append("CORS_ORIGINS must not be '*'")
+        if self.public_app_base_url.startswith("http://"):
+            problems.append("PUBLIC_APP_BASE_URL must be https:// in production")
+        if problems:
+            raise ValueError("Unsafe production settings: " + "; ".join(problems))
+        return self
 
 
 @lru_cache
