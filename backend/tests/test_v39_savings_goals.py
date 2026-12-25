@@ -8,6 +8,7 @@ import pytest
 from app.api import finance as finance_api
 from app.db import finance_models as fm
 from app.db.models import Portfolio, PortfolioSnapshot
+from app.finance import brief as fbrief
 from app.finance import goals, goals_store
 from app.finance import reminders as freminders
 from app.schemas.finance import GoalIn
@@ -113,6 +114,41 @@ def test_goal_api_and_progress(db, monkeypatch):  # noqa: F811
         finance_api.delete_goal(gid, db=db, user_id="ravid")
     finance_api.delete_goal(gid, db=db, user_id="idan")
     assert finance_api.list_goals(db=db, user_id="idan") == []
+
+
+def test_monthly_goal_lines_say_the_portfolio_is_left_out_without_fx(db, monkeypatch):  # noqa: F811
+    _household(db)
+    for name, target, counts in (
+        ("דירה", 100_000, ["portfolio", "gemel_invest"]),
+        ("חירום", 21_000, ["portfolio"]),  # reached, all of it in the portfolio
+        ("רכב", 15_000, ["portfolio", "gemel_invest"]),  # reached even without it
+        ("ילדים", 100_000, ["gemel_invest"]),  # doesn't count the portfolio
+    ):
+        db.add(fm.SavingsGoal(owner_user_id="idan", name=name, target_ils=target, counts=counts,
+                              target_date=date(2029, 12, 12), monthly_deposit_ils=1_000, expected_return_pct=4.0))
+    db.commit()
+    monkeypatch.setattr(fbrief, "SessionLocal", lambda: _NoClose(db))
+    monkeypatch.setattr(finance_api, "today_local", lambda: TODAY)
+
+    def goal_lines(lang, rate):
+        lines = fbrief.finance_lines_for_user(
+            "idan", lang, portfolio_usd=6000.0, usd_ils=rate, include_goals=True
+        )
+        return [x for x in lines if x.startswith(("יעד", "Goal"))]
+
+    with_rate = goal_lines("he", 3.5)
+    assert with_rate[0].startswith('יעד "דירה": 41% (₪41,000 מתוך ₪100,000).')
+    assert "הגעתם ליעד." in with_rate[1]
+    # No percentage, deposit or date worked out from a sum without the portfolio.
+    assert goal_lines("he", None) == [
+        'יעד "דירה": ₪20,000 מתוך ₪100,000 בלי התיק, כי שער הדולר לא היה זמין.',
+        'יעד "חירום": ₪0 מתוך ₪21,000 בלי התיק, כי שער הדולר לא היה זמין.',
+        'יעד "רכב": ₪20,000 מתוך ₪15,000 בלי התיק, כי שער הדולר לא היה זמין. הגעתם ליעד.',
+        with_rate[3],
+    ]
+    assert goal_lines("en", None)[0] == (
+        'Goal "דירה": ₪20,000 of ₪100,000 without the portfolio (no live dollar rate).'
+    )
 
 
 def test_reminder_job_includes_goal_deposit(db, monkeypatch):  # noqa: F811

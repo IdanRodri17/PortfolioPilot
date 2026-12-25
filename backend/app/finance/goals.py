@@ -128,19 +128,35 @@ def deposit_reminder(goal: dict, deposited_ils: float | None, today: date) -> di
     }
 
 
-def goal_lines(goals: list[dict], lang: str | None) -> list[str]:
-    """One line per goal for the monthly summary. `goals` carry "progress"."""
+def goal_lines(goals: list[dict], lang: str | None, portfolio_missing_fx: bool = False) -> list[str]:
+    """One line per goal for the monthly summary. `goals` carry "progress".
+
+    `portfolio_missing_fx` (from the net worth): the portfolio was left out for
+    lack of a dollar rate. A goal that counts it then says so, and skips the
+    percentage, the deposit needed and the date: worked out from a partial sum,
+    they would show a setback that didn't happen.
+    """
     he = lang == "he"
     out: list[str] = []
     for g in goals:
         p = g["progress"]
-        head = (
-            f"יעד \"{g['name']}\": {p['pct']:g}% (₪{p['current_ils']:,.0f} מתוך ₪{g['target_ils']:,.0f})"
-            if he else
-            f"Goal \"{g['name']}\": {p['pct']:g}% (₪{p['current_ils']:,.0f} of ₪{g['target_ils']:,.0f})"
-        )
+        partial = portfolio_missing_fx and "portfolio" in (g.get("counts") or [])
+        if partial:
+            head = (
+                f"יעד \"{g['name']}\": ₪{p['current_ils']:,.0f} מתוך ₪{g['target_ils']:,.0f} בלי התיק, כי שער הדולר לא היה זמין"
+                if he else
+                f"Goal \"{g['name']}\": ₪{p['current_ils']:,.0f} of ₪{g['target_ils']:,.0f} without the portfolio (no live dollar rate)"
+            )
+        else:
+            head = (
+                f"יעד \"{g['name']}\": {p['pct']:g}% (₪{p['current_ils']:,.0f} מתוך ₪{g['target_ils']:,.0f})"
+                if he else
+                f"Goal \"{g['name']}\": {p['pct']:g}% (₪{p['current_ils']:,.0f} of ₪{g['target_ils']:,.0f})"
+            )
         if p["reached"]:
             tail = "הגעתם ליעד." if he else "reached."
+        elif partial:
+            tail = ""
         elif p["required_monthly_ils"] is not None:
             need = f"₪{p['required_monthly_ils']:,.0f}"
             by = f"{g['target_date']:%m.%Y}"

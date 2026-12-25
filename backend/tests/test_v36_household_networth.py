@@ -112,6 +112,41 @@ def test_no_point_recorded_without_fx(db):  # noqa: F811
     assert db.query(fm.NetWorthPoint).count() == 0
 
 
+def _full_point_a_month_ago(db):  # noqa: F811
+    """What _household is worth at 3.5 per dollar, so nothing has changed since."""
+    db.add(fm.NetWorthPoint(owner_user_id="idan", as_of=date(2026, 11, 11), total_ils=221_000,
+                            liquid_ils=21_000, portfolio_ils=21_000, savings_ils=200_000, parts={}))
+    db.commit()
+
+
+def test_no_change_reported_without_fx(db):  # noqa: F811
+    _household(db)
+    _full_point_a_month_ago(db)
+    h = finance_api.load_household(db, "idan")
+    with_rate = networth_store.household_networth(db, "idan", h, 3.5, TODAY, record=False)
+    assert with_rate["change"]["change_ils"] == 0  # the earlier point is found
+    out = networth_store.household_networth(db, "idan", h, None, TODAY)
+    assert out["networth"]["portfolio_missing_fx"] and out["change"] is None
+    he = networth.networth_lines(out["networth"], out["change"], "he")
+    en = networth.networth_lines(out["networth"], out["change"], "en")
+    assert not any("מאז" in x for x in he) and not any("Since" in x for x in en)
+    assert "התיק לא נכלל כי שער הדולר לא היה זמין." in he
+    assert "The portfolio is left out: no live dollar rate." in en
+
+
+def test_brief_and_endpoint_report_no_change_without_fx(db, monkeypatch):  # noqa: F811
+    _household(db)
+    _full_point_a_month_ago(db)
+    monkeypatch.setattr(fbrief, "SessionLocal", lambda: _NoClose(db))
+    monkeypatch.setattr(finance_api, "today_local", lambda: TODAY)
+    monkeypatch.setattr(finance_api, "live_usd_ils", lambda: None)
+    lines = fbrief.finance_lines_for_user("idan", "he", portfolio_usd=6000.0, usd_ils=None)
+    assert "התיק לא נכלל כי שער הדולר לא היה זמין." in lines
+    assert not any("מאז" in x for x in lines)
+    out = finance_api.get_networth(db=db, user_id="idan")
+    assert out["networth"]["portfolio_missing_fx"] and out["change"] is None
+
+
 def test_brief_uses_live_portfolio_value(db, monkeypatch):  # noqa: F811
     _household(db)
     monkeypatch.setattr(fbrief, "SessionLocal", lambda: _NoClose(db))
