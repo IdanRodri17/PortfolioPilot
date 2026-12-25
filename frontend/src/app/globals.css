@@ -154,6 +154,18 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* V55: the home screen has its own ground (components/home). This is the edge
+   of it that shows when the page is pulled past its end. */
+body:has(.pp-home) {
+  background: #dfdcf8;
+}
+
+@media (prefers-color-scheme: dark) {
+  body:has(.pp-home) {
+    background: #191338;
+  }
+}
+
 /* Native checkboxes and radios in the accent colour, in both themes. */
 input[type="checkbox"],
 input[type="radio"] {

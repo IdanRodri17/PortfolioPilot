@@ -221,7 +221,8 @@ Sent through the channels already set in Settings, once per reminder key:
 | 30 days before | A keren hishtalmut becoming liquid; a policy ending |
 | Quarterly | Data is older than 4 months: request a fresh clearing-house file |
 
-"שלח עכשיו" on the page sends the open reminders immediately.
+"לשלוח עכשיו" on the home screen (under "הודעות") sends the open reminders
+immediately.
 
 **Nudge engine and money calendar (V42).** Every reminder source (the table
 above, the December tax checklist, reserve-duty forms, savings goals, child
@@ -321,6 +322,20 @@ bank about a cheaper track; after, it flags a fee above the cap. Half-yearly
 reminders, and one in July-August 2027 to check the first statement. A
 household with no fees (ONE ZERO lists 0 ₪) gets nothing. Routes: `GET`/`PUT
 /api/finance/bank-fees`.
+
+**Home screen (V55).** `/finance` opens on a screen with its own look
+(`frontend/src/components/home`); the other tabs keep the shared one. All of the
+household's money is drawn as a tank: what is available today is water, what is
+locked is ice, and the water line is to scale. The buttons on it move the water
+to the months in which a study fund opens, in today's amounts (no growth, no
+future deposits). Around it are the open reminders with the dates of the coming
+year, the goals with a "what if we put in more" slider that changes nothing until
+it is saved, the money by kind, and one list of what is worth checking: the flags
+above, the forgotten-money scan and the insurance overlaps, each finding once.
+The line at the top records a buy or a sale ("קניתי 3 VOO ב-640") in the
+signed-in person's own portfolio. It is read in the browser without a model call,
+shows what will change before saving and can be undone; the household total
+follows with the next report. No new backend routes.
 
 ### Known limits
 

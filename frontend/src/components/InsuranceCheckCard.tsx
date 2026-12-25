@@ -4,13 +4,13 @@
  * V40: "כפל ביטוחים" on /finance. Shows overlapping cover found in the
  * imported הר הביטוח policies, its yearly cost, questions to ask the insurer
  * or agent, and the official rules for cancelling. Information only: it never
- * tells the user to cancel. Self-contained (own fetch + state) so it doesn't
- * grow finance/page.tsx.
+ * tells the user to cancel.
+ * V55: the content only. The home screen loads the data (its "שווה לבדוק" card
+ * uses it too) and puts this inside a folding card.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import {
-  getInsuranceCheck,
   putHealthPlan,
   type HealthPlan,
   type InsuranceCheck,
@@ -19,8 +19,6 @@ import {
   type ShabanTier,
 } from "@/lib/insuranceCheckApi";
 
-const SECTION = "rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60";
-const H2 = "mb-3 font-serif text-base font-semibold text-ink";
 const BTN =
   "rounded-xl border border-line bg-inset min-h-10 px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-forest disabled:opacity-50";
 const INPUT = "rounded-xl border border-line bg-inset min-h-10 px-3 py-2 text-base sm:text-sm text-ink";
@@ -28,49 +26,15 @@ const INPUT = "rounded-xl border border-line bg-inset min-h-10 px-3 py-2 text-ba
 const nis = (n: number | null | undefined) =>
   n == null ? "—" : `₪${Math.round(n).toLocaleString("he-IL")}`;
 
-export default function InsuranceCheckCard({ reloadKey }: { reloadKey: unknown }) {
-  const [data, setData] = useState<InsuranceCheck | null>(null);
+export default function InsuranceCheckCard({ data, onSaved }: { data: InsuranceCheck; onSaved: () => void }) {
   const [err, setErr] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setData(await getInsuranceCheck());
-      setErr(null);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    getInsuranceCheck()
-      .then((x) => {
-        if (!cancelled) setData(x);
-      })
-      .catch((e) => {
-        if (!cancelled) setErr(e instanceof Error ? e.message : String(e));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadKey]);
-
-  if (!data) {
-    return err ? (
-      <section className={SECTION}>
-        <h2 className={H2}>כפל ביטוחים</h2>
-        <p className="text-sm text-terracotta">{err}</p>
-      </section>
-    ) : null;
-  }
 
   const warn = data.overlaps.filter((o) => o.severity === "warn");
   const info = data.overlaps.filter((o) => o.severity === "info");
   const needNames = data.members.filter((m) => data.needs_plan.includes(m.id)).map((m) => m.display_name);
 
   return (
-    <section className={SECTION}>
-      <h2 className={H2}>כפל ביטוחים</h2>
+    <div>
       {err && <p className="mb-2 text-sm text-terracotta">{err}</p>}
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -105,7 +69,7 @@ export default function InsuranceCheckCard({ reloadKey }: { reloadKey: unknown }
         <p className="mt-3 text-sm text-muted">לא מצאתי חפיפה לפי הנתונים שיש כאן.</p>
       )}
 
-      <PlansForm data={data} onSaved={load} onError={setErr} />
+      <PlansForm data={data} onSaved={onSaved} onError={setErr} />
 
       <details className="mt-4 text-sm">
         <summary className="cursor-pointer text-label hover:text-ink">מה חשוב לדעת לפני שמשנים פוליסה</summary>
@@ -124,7 +88,7 @@ export default function InsuranceCheckCard({ reloadKey }: { reloadKey: unknown }
       <p className="mt-3 text-xs text-faint">
         {data.disclaimer} הכללים נבדקו ב-{new Date(data.checked_on).toLocaleDateString("he-IL")}.
       </p>
-    </section>
+    </div>
   );
 }
 
@@ -179,7 +143,7 @@ function PlansForm({
   onError,
 }: {
   data: InsuranceCheck;
-  onSaved: () => Promise<void>;
+  onSaved: () => void;
   onError: (e: string | null) => void;
 }) {
   const editable = data.members.filter((m) => m.can_edit);
@@ -208,7 +172,7 @@ function PlanRow({
   memberId: number;
   plan: HealthPlan;
   data: InsuranceCheck;
-  onSaved: () => Promise<void>;
+  onSaved: () => void;
   onError: (e: string | null) => void;
 }) {
   const [p, setP] = useState<HealthPlan>(plan);
@@ -225,7 +189,7 @@ function PlanRow({
     try {
       await putHealthPlan(memberId, p);
       onError(null);
-      await onSaved();
+      onSaved();
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
     } finally {

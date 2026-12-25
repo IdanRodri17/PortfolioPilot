@@ -1,24 +1,15 @@
 "use client";
 
 /**
- * V40: "כסף שנשכח" on /finance.
- *
- * Shows what the backend found in the imported clearing-house data (accounts
- * with no deposits, several accounts of the same kind, fees above the usual)
- * and the yearly check of the free official searches (הר הכסף). Everything is
- * an estimate from the last file, to check with the fund company.
+ * V40, V55: the yearly search for forgotten money on the free official sites
+ * (הר הכסף), per member, with a history. What the scan itself found is in the
+ * "שווה לבדוק" card.
  */
 
-import { useCallback, useEffect, useState } from "react";
-import {
-  deleteCheck,
-  getForgottenScan,
-  saveCheck,
-} from "@/lib/forgottenApi";
+import { useState } from "react";
+import { deleteCheck, saveCheck } from "@/lib/forgottenApi";
 import type { CheckSource, ForgottenScan, MemberCheckStatus } from "@/lib/forgottenApi";
 
-const SECTION = "rounded-3xl bg-card p-5 shadow-card ring-1 ring-line/60";
-const H2 = "mb-3 font-serif text-base font-semibold text-ink";
 const BTN =
   "rounded-xl border border-line bg-inset min-h-10 px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-forest disabled:opacity-50";
 const BTN_PRIMARY =
@@ -34,119 +25,28 @@ const SOURCE_LABELS: Record<CheckSource, string> = {
   boi: "הר הכסף 2 (בנק ישראל)",
 };
 
-export default function ForgottenMoney({
-  reloadKey,
-  memberName,
-}: {
-  reloadKey: unknown;
-  memberName: Map<number, string>;
-}) {
-  const [data, setData] = useState<ForgottenScan | null>(null);
+export function YearlyCheck({ data, onSaved }: { data: ForgottenScan; onSaved: (msg: string) => void }) {
   const [err, setErr] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setData(await getForgottenScan());
-      setErr(null);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    getForgottenScan()
-      .then((x) => {
-        if (!cancelled) setData(x);
-      })
-      .catch((e) => {
-        if (!cancelled) setErr(e instanceof Error ? e.message : String(e));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadKey]);
-
-  if (!data) return err ? <p className="text-sm text-terracotta">{err}</p> : null;
-  const s = data.summary;
-
-  return (
-    <section className={SECTION}>
-      <h2 className={H2}>כסף שנשכח</h2>
-      {err && <p className="mb-3 rounded-xl bg-wash-neg px-3 py-2 text-sm text-terracotta">{err}</p>}
-      {notice && <p className="mb-3 rounded-xl bg-wash-pos px-3 py-2 text-sm text-forest">{notice}</p>}
-
-      {data.findings.length === 0 ? (
-        <p className="text-sm text-muted">
-          בקבצים שיובאו לא מצאתי חשבונות בלי הפקדות, חשבונות כפולים או דמי ניהול גבוהים.
-        </p>
-      ) : (
-        <>
-          <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <Stat label="חשבונות בלי הפקדות" value={`${s.inactive_count} (${nis(s.inactive_balance_ils)})`} />
-            <Stat label="סוגי קופות לאיחוד" value={String(s.merge_groups)} />
-            <Stat label="דמי ניהול מעל המקובל, בשנה" value={s.yearly_fee_excess_ils ? `כ-${nis(s.yearly_fee_excess_ils)}` : "—"} />
-          </div>
-          <ul className="space-y-3 text-sm">
-            {data.findings.map((f, i) => (
-              <li key={`${f.code}-${f.account_ids.join("-")}-${i}`} className="flex gap-2">
-                <span className={f.level === "warn" ? "text-terracotta" : "text-ochre"}>●</span>
-                <span>
-                  <span className="font-medium text-ink">{f.title_he}</span>
-                  <span className="mr-2 text-xs text-faint">({memberName.get(f.member_id) ?? ""})</span>
-                  <span className="mt-0.5 block leading-relaxed text-muted">{f.body_he}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <p className="mt-3 text-xs text-faint">
-        הערכה לפי קובץ המסלקה האחרון. &quot;בלי הפקדות&quot; = לא נכנס כסף מעל{" "}
-        {Math.round(data.assumptions.inactive_after_days / 30)} חודשים. התחזיות מניחות תשואה של{" "}
-        {data.assumptions.projection_return_pct}% בשנה. לפני שמאחדים או עוברים קופה, כדאי לבדוק עם
-        החברה. זה מידע, לא ייעוץ.
-      </p>
-
-      <div className="mt-6 border-t border-line pt-4">
-        <h3 className="mb-2 text-sm font-medium text-ink">בדיקה שנתית בהר הכסף</h3>
-        <p className="mb-3 text-sm text-muted">
-          פעם בשנה כדאי לבדוק לכל בן משפחה אם יש כסף שנשכח. ב
-          <a className="underline hover:text-ink" href={data.links.gov} target="_blank" rel="noopener noreferrer">
-            חיפוש החסכונות של משרד האוצר
-          </a>{" "}
-          (פנסיה, גמל, השתלמות, ביטוח חיים) צריך מספר זהות ותאריך הנפקה, וב
-          <a className="underline hover:text-ink" href={data.links.boi} target="_blank" rel="noopener noreferrer">
-            הר הכסף 2 של בנק ישראל
-          </a>{" "}
-          (פיקדונות וחשבונות בנק רדומים) נכנסים עם ההזדהות הממשלתית. שניהם בחינם. אין צורך לשלם לאף
-          חברה על חיפוש כזה.
-        </p>
-        <div className="space-y-3">
-          {data.checks.map((c) => (
-            <CheckRow
-              key={c.member_id}
-              c={c}
-              today={data.today}
-              onSaved={async (msg) => {
-                setNotice(msg);
-                await load();
-              }}
-              onError={setErr}
-            />
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="text-xs text-faint">{label}</div>
-      <div className="mt-1 font-serif text-lg text-ink">{value}</div>
+      <p className="mb-3 text-sm text-muted">
+        פעם בשנה כדאי לבדוק לכל בן משפחה אם יש כסף שנשכח. ב
+        <a className="underline hover:text-ink" href={data.links.gov} target="_blank" rel="noopener noreferrer">
+          חיפוש החסכונות של משרד האוצר
+        </a>{" "}
+        (פנסיה, גמל, השתלמות, ביטוח חיים) צריך מספר זהות ותאריך הנפקה, וב
+        <a className="underline hover:text-ink" href={data.links.boi} target="_blank" rel="noopener noreferrer">
+          הר הכסף 2 של בנק ישראל
+        </a>{" "}
+        (פיקדונות וחשבונות בנק רדומים) נכנסים עם ההזדהות הממשלתית. שניהם בחינם. אין צורך לשלם לאף
+        חברה על חיפוש כזה.
+      </p>
+      {err && <p className="mb-3 rounded-xl bg-wash-neg px-3 py-2 text-sm text-terracotta">{err}</p>}
+      <div className="space-y-3">
+        {data.checks.map((c) => (
+          <CheckRow key={c.member_id} c={c} today={data.today} onSaved={onSaved} onError={setErr} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -159,7 +59,7 @@ function CheckRow({
 }: {
   c: MemberCheckStatus;
   today: string;
-  onSaved: (msg: string) => Promise<void>;
+  onSaved: (msg: string) => void;
   onError: (msg: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -190,7 +90,7 @@ function CheckRow({
       setAmount("");
       setNote("");
       onError(null);
-      await onSaved(`הבדיקה של ${c.display_name} נשמרה`);
+      onSaved(`הבדיקה של ${c.display_name} נשמרה`);
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -203,7 +103,7 @@ function CheckRow({
     try {
       await deleteCheck(c.member_id, year);
       onError(null);
-      await onSaved("הבדיקה נמחקה");
+      onSaved("הבדיקה נמחקה");
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
     } finally {
