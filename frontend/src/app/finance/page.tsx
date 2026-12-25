@@ -385,7 +385,7 @@ function NetWorthCard({ reloadKey }: { reloadKey: unknown }) {
           {n.portfolio_missing_fx && "התיק לא נכלל כי שער הדולר לא זמין כרגע. "}
           {stale && `שווי התיק לפי הדוח האחרון מ-${d(stale.as_of)}. `}
           {n.portfolios.some((p) => p.owners.length > 1) && "תיק משותף נספר פעם אחת. "}
-          {!data.change && "השינוי החודשי יופיע אחרי חודש של נתונים."}
+          {!data.change && !n.portfolio_missing_fx && "השינוי החודשי יופיע אחרי חודש של נתונים."}
         </p>
       </details>
     </>

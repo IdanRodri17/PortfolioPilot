@@ -52,7 +52,7 @@ def finance_lines_for_user(
             if include_goals:
                 # V39: the monthly summary says where each savings goal stands.
                 goals = goals_store.goals_with_progress(db, owner, h, nw["networth"], today)
-                goal_part = goal_logic.goal_lines(goals, lang)
+                goal_part = goal_logic.goal_lines(goals, lang, nw["networth"]["portfolio_missing_fx"])
             return networth.networth_lines(nw["networth"], nw["change"], lang) + goal_part + lines
         except Exception as exc:  # noqa: BLE001 — keep the savings lines anyway
             db.rollback()

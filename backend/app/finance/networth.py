@@ -123,7 +123,13 @@ def compute_networth(
 
 
 def change_since(current: dict, earlier: dict | None) -> dict | None:
-    """Change against an earlier stored point ({as_of, total_ils, ...}), or None."""
+    """Change against an earlier stored point ({as_of, total_ils, ...}), or None.
+
+    None too when today's total had to leave the portfolio out (no dollar rate):
+    stored points never do, so the gap would read as a drop that didn't happen.
+    """
+    if current.get("portfolio_missing_fx"):
+        return None
     if not earlier or not earlier.get("total_ils"):
         return None
     diff = current["total_ils"] - earlier["total_ils"]
